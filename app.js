@@ -498,6 +498,14 @@
     paint: '🎨 Painting', camera: '📷 Camera', phone: '📞 Phone', messages: '💬 Messages', music: '🎵 Music' };
   var off = [];
   try { off = JSON.parse(localStorage.getItem('off')) || []; } catch (e) {}
+  var appOrder = [];
+  try { appOrder = JSON.parse(localStorage.getItem('order')) || []; } catch (e) {}
+  appOrder = appOrder.filter(function (a) { return APPS[a]; });
+  Object.keys(APPS).forEach(function (a) { if (appOrder.indexOf(a) < 0) appOrder.push(a); }); // apps added later go last
+  function arrangeHome() {
+    appOrder.forEach(function (a) { $('home').appendChild(document.querySelector('[data-go=' + a + ']')); });
+    drawHome();
+  }
   // Shares the screen among however many apps are on.
   function drawHome() {
     each(document.querySelectorAll('.tile'), function (t) {
@@ -518,11 +526,12 @@
       b.className = on ? 'on' : ''; b.setAttribute('aria-checked', on);
     });
   }
-  Object.keys(APPS).forEach(function (app) {
-    var b = document.createElement('button'), p = APPS[app].split(' '), icon = document.createElement('b'), label = document.createElement('span');
+  appOrder.forEach(function (app) {
+    var b = document.createElement('button'), grip = document.createElement('u'), p = APPS[app].split(' '), icon = document.createElement('b'), label = document.createElement('span');
     b.app = app; b.setAttribute('role', 'switch');
     icon.textContent = p.shift(); label.textContent = p.join(' ');
-    b.appendChild(icon); b.appendChild(label); b.appendChild(document.createElement('i'));
+    grip.textContent = '≡'; grip.setAttribute('aria-label', 'Drag to move'); gripDrag(grip, b);
+    b.appendChild(grip); b.appendChild(icon); b.appendChild(label); b.appendChild(document.createElement('i'));
     b.onclick = function () {
       var at = off.indexOf(app);
       if (at >= 0) off.splice(at, 1);
@@ -533,7 +542,36 @@
     };
     $('apps').appendChild(b);
   });
-  drawHome();
+  arrangeHome();
+  // Drag a row by its grip. The other rows step aside; the one being held never leaves the page,
+  // because Safari can drop a touch if its element is moved.
+  function gripDrag(grip, row) {
+    var id = null, list = $('apps');
+    function over(x, y) {
+      var t = document.elementFromPoint(x, y);
+      while (t && t.parentNode !== list) t = t.parentNode;
+      if (!t || t === row) return;
+      var rows = Array.prototype.slice.call(list.children), from = rows.indexOf(row), to = rows.indexOf(t);
+      if (to > from) rows.slice(from + 1, to + 1).forEach(function (r) { list.insertBefore(r, row); });
+      else { var after = row.nextSibling; rows.slice(to, from).forEach(function (r) { list.insertBefore(r, after); }); }
+    }
+    function drop() {
+      if (id === null) return;
+      id = null; row.classList.remove('moving');
+      appOrder = Array.prototype.map.call(list.children, function (r) { return r.app; });
+      try { localStorage.setItem('order', JSON.stringify(appOrder)); } catch (e) {}
+      arrangeHome();
+    }
+    function mine(e, fn) { each(e.changedTouches, function (t) { if (t.identifier === id) fn(t); }); }
+    grip.addEventListener('touchstart', function (e) {
+      e.preventDefault();
+      if (id !== null || list.querySelector('.moving')) return;
+      id = e.changedTouches[0].identifier; row.classList.add('moving');
+    }, { passive: false });
+    grip.addEventListener('touchmove', function (e) { e.preventDefault(); mine(e, function (t) { over(t.clientX, t.clientY); }); }, { passive: false });
+    ['touchend', 'touchcancel'].forEach(function (n) { grip.addEventListener(n, function (e) { mine(e, drop); }); });
+    grip.addEventListener('click', function (e) { e.stopPropagation(); }); // the grip never flips the switch
+  }
   function showTab(names) {
     stopRec(true); hush(); $('name').blur();
     $('studio').classList.toggle('onnames', names); $('studio').classList.toggle('onapps', !names);

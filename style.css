@@ -150,6 +150,8 @@ button:active{transform:scale(.95)}
 .onapps #apps{display:flex;margin-top:12px}.onnames #names{display:flex}
 #apps button{flex:1;max-height:58px;min-height:0;margin-bottom:6px;padding:0 14px;border-radius:16px;background:#fff;display:flex;align-items:center;font-size:18px;text-align:left}
 #apps button b{font-weight:normal;font-size:24px;width:40px}
+#apps button u{width:44px;margin-left:-14px;align-self:stretch;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:28px;color:#a3987d;touch-action:none}
+#apps .moving{background:#f2b632;box-shadow:0 5px 12px rgba(0,0,0,.25);position:relative;z-index:2}#apps .moving u{color:#2b2d42}
 #apps button span{flex:1}
 #apps button i{width:50px;height:30px;border-radius:15px;background:#d5cdb8;position:relative}
 #apps button i:after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:12px;background:#fff}
