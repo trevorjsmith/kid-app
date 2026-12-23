@@ -47,8 +47,15 @@
   // Friendliest first. Without this, the browser may pick a novelty voice.
   var VOICES = ['Ava', 'Zoe', 'Allison', 'Samantha', 'Susan', 'Google US English', 'Karen', 'Moira'];
   if (window.speechSynthesis) speechSynthesis.getVoices(); // starts loading the list
+  var NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Fred|Good News|Jester|Junior|Kathy|Organ|Superstar|Ralph|Trinoids|Whisper|Zarvox|Deranged|Hysterical|Pipe Organ)\b/;
+  var chosenVoice = ''; // set on the grown-ups page
+  function englishVoices() {
+    if (!window.speechSynthesis) return [];
+    return speechSynthesis.getVoices().filter(function (v) { return /^en/i.test(v.lang) && !NOVELTY.test(v.name); });
+  }
   function pickVoice() {
-    var all = speechSynthesis.getVoices().filter(function (v) { return /^en/i.test(v.lang); });
+    var all = englishVoices(), mine = all.filter(function (v) { return v.voiceURI === chosenVoice; })[0];
+    if (mine) return mine;
     for (var i = 0; i < VOICES.length; i++) {
       var hits = all.filter(function (v) { return v.name.indexOf(VOICES[i]) === 0; });
       var good = hits.filter(function (v) { return /premium|enhanced/i.test(v.name + v.voiceURI); });
@@ -60,6 +67,7 @@
   function wordsFor(id) {
     var p = id.split(':');
     if (p[0] === 'num') return NUMS[p[1] - 1];
+    if (p[0] === 'letter') return p[1].toLowerCase(); // iOS reads a lone "A" as "capital A"
     if (p[0] === 'word') return p[1].toLowerCase();
     return PHRASES[id] || p.slice(1).join(':');
   }
@@ -432,10 +440,31 @@
     'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(function (c) { add('letter:' + c, 'Say the letter (its name or its sound)', c); });
   }
   function openStudio() {
-    $('name').value = childName; buildScript(); line = 0;
+    $('name').value = childName; drawVoices(); buildScript(); line = 0;
     while (line < script.length - 1 && clips[script[line].id]) line++;
     drawLine('');
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+  }
+  function drawVoices() {
+    var box = $('voice'), seen = {};
+    box.innerHTML = '';
+    function add(value, text) { var o = document.createElement('option'); o.value = value; o.textContent = text; box.appendChild(o); }
+    add('', 'Automatic');
+    englishVoices().sort(function (a, b) {
+      var us = /US/.test(b.lang) - /US/.test(a.lang);
+      return us || (a.name < b.name ? -1 : 1);
+    }).forEach(function (v) {
+      if (seen[v.voiceURI]) return;
+      seen[v.voiceURI] = true;
+      add(v.voiceURI, v.name.replace(/ \(English.*/, '') + (/premium|enhanced/i.test(v.voiceURI) && !/premium|enhanced/i.test(v.name) ? ' (Enhanced)' : '') + ' – ' + v.lang.slice(3, 5).toUpperCase());
+    });
+    box.value = seen[chosenVoice] ? chosenVoice : '';
+  }
+  function tryVoice() { stopRec(true); say(['say:Hi! Let’s play!', 'letter:A', 'letter:B', 'letter:C', 'say:I want 3 apples!']); }
+  $('voice').onchange = function () { chosenVoice = this.value; put('voice', chosenVoice); tryVoice(); };
+  $('hear').onclick = tryVoice;
+  if (window.speechSynthesis && speechSynthesis.addEventListener) {
+    speechSynthesis.addEventListener('voiceschanged', function () { if (current === 'studio') drawVoices(); });
   }
   function closeStudio() {
     $('name').blur(); saveName(); stopRec(true);
@@ -626,6 +655,7 @@
         var c = e.target.result;
         if (!c) return;
         if (c.key === 'name') childName = c.value;
+        else if (c.key === 'voice') chosenVoice = c.value;
         else if (c.key.indexOf('clip:') === 0) clips[c.key.slice(5)] = c.value;
         else if (c.key === 'photos') {
           var fresh = photos.length;

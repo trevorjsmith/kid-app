@@ -59,7 +59,10 @@
 
 <div id="studio" class="screen">
   <div class="bar"><button class="round back" aria-label="Home">🏠</button><span id="count"></span></div>
-  <label>Names to spell, with commas between (kept on this phone)<input id="name" type="text" maxlength="80" placeholder="Sam, Alex" autocomplete="off" autocorrect="off" spellcheck="false"></label>
+  <div id="setup">
+    <label>Names to spell, with commas between (kept on this phone)<input id="name" type="text" maxlength="80" placeholder="Sam, Alex" autocomplete="off" autocorrect="off" spellcheck="false"></label>
+    <label>Voice<span id="voicerow"><select id="voice"></select><button id="hear">🔊 Hear it</button></span></label>
+  </div>
   <div id="prompt"><small id="kind"></small><strong id="line"></strong><span id="status"></span></div>
   <div class="bar mid"><button id="rec">Record</button></div>
   <div class="bar" id="tools"><button id="sPrev">◀ Back</button><button id="sPlay">Play</button><button id="sDel">Delete</button><button id="sNext">Next ▶</button></div>

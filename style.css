@@ -110,6 +110,9 @@ button:active{transform:scale(.95)}
 .food{text-align:center}
 #studio label{display:block;font-size:14px;margin-top:12px}
 #studio input{display:block;width:100%;margin-top:6px;padding:10px 14px;font:inherit;font-size:20px;border:2px solid #e6d6b2;border-radius:14px;background:#fff;-webkit-user-select:text;user-select:text;-webkit-appearance:none}
+#voicerow{display:flex;margin-top:6px}
+#voice{flex:1;min-width:0;height:48px;padding:0 12px;font:inherit;font-size:18px;color:inherit;border:2px solid #e6d6b2;border-radius:14px;background:#fff}
+#hear{margin-left:8px;padding:0 14px;border-radius:14px;background:#2878bd;color:#fff;font-size:16px;font-weight:bold}
 #count{font-size:16px;line-height:68px}
 #prompt{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;min-height:0}
 #prompt small{font-size:16px}#prompt strong{font-size:52px;line-height:1.2;word-wrap:break-word}#prompt span{font-size:16px;min-height:44px;margin-top:8px}
@@ -121,7 +124,7 @@ button:active{transform:scale(.95)}
  #card{margin:6px 0}#card .big{font-size:80px;line-height:1}#card .pic,#card .pic.many{font-size:40px}#card .word{font-size:24px}#nav .round{height:56px;line-height:56px}
  #phone .bar{position:absolute}#pad{max-width:420px}#pad span{font-size:22px}#pad small{display:none}#dialed{height:36px;line-height:36px}#callrow #call,#hangup{height:52px}#hangup{height:76px;margin:0}#face{font-size:70px;margin:0}
  #buddy{display:none}#messages .round{height:44px;line-height:44px;font-size:24px}#keys button{height:38px}#keys span{height:33px;line-height:33px}
- #mon{left:4%;margin-left:0;top:4%;width:42%;height:90%}#prompt strong{font-size:30px}#prompt span{min-height:20px;margin-top:0}#rec{height:50px}#tools{margin-top:6px}#studio label{margin-top:0}#count{line-height:40px}
+ #mon{left:4%;margin-left:0;top:4%;width:42%;height:90%}#prompt strong{font-size:30px}#prompt span{min-height:20px;margin-top:0}#rec{height:50px}#tools{margin-top:6px}#studio label{margin-top:0;flex:1;min-width:0}#setup{display:flex}#setup label+label{margin-left:12px}#count{line-height:40px}
  .tile{width:calc(25% - 12px);height:calc(50% - 27px)}
 }
 @media (prefers-reduced-motion:reduce){#yay.on{animation-timing-function:step-end}}
