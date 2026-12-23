@@ -15,6 +15,8 @@ NUMS = 'one two three four five six seven eight nine ten'.split()
 MONSTER = 'asetrate=24000*0.86,aresample=24000,atempo=1.1,bass=g=4,alimiter=limit=0.9'
 
 SPEED = {'num:9': 1.0}  # any slower and the "n" stutters
+# Said inside a phrase, keeping only what comes before the first pause. Alone, "E" starts like "Lee".
+PHRASE = {'letter:E': 'ˈiː, ɪz fɔːɹ ˈɛlɪfənt.'}
 # Singing animals: word, voice, lowest note (C) in Hz, and mouth size (above 1 sounds smaller).
 ANIMALS = {
     'cat': ('meow!', 'af_bella', 261.63, 1.18), 'dog': ('woof!', 'am_puck', 130.81, 1.0),
@@ -57,6 +59,16 @@ def trim(a):
     loud = np.where(np.abs(a) > .01 * np.abs(a).max())[0]
     return a[max(0, loud[0] - 600):loud[-1] + 1500]
 
+def before_pause(a):
+    n = RATE // 100
+    level = np.array([np.sqrt(np.mean(a[i:i + n] ** 2)) for i in range(0, len(a) - n, n)])
+    quiet = level < .04 * level.max()
+    start = np.where(~quiet)[0][0]
+    end = next(i for i in range(start, len(quiet) - 6) if quiet[i:i + 6].all())
+    a = a[:(end + 2) * n].copy()
+    a[-n:] *= np.linspace(1, 0, n)
+    return np.concatenate([a, np.zeros(1500, a.dtype)])
+
 def make(job):
     model, voices, part = job
     from kokoro_onnx import Kokoro
@@ -65,9 +77,10 @@ def make(job):
         ph = k.tokenizer.phonemize(text, 'en-us')
         if text.startswith('A is'):
             ph = 'ˈeɪ' + ph[1:]  # the letter "ay", not the word "uh"
+        ph = PHRASE.get(id, ph)
         voice = {'bella': 'af_bella', 'monster': 'am_santa'}.get(who) or ANIMALS[who][1]
         a, _ = k.create(ph, is_phonemes=True, voice=voice, speed=SPEED.get(id) or {'bella': .9, 'monster': .95}.get(who, 1.1), lang='en-us')
-        a = trim(a)
+        a = trim(before_pause(a) if id in PHRASE else a)
         if who in ANIMALS:
             a = trim(sing(a, ANIMALS[who][2] * 2 ** (STEPS[int(id[-1])] / 12), ANIMALS[who][3]))
         if who == 'monster':
