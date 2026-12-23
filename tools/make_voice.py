@@ -21,6 +21,7 @@ def lines():
         return [w.split(' ') for w in ''.join(re.findall(r"'([^']*)'", block)).split('|')]
     out = [('letter:' + c, 'bella', c + '.') for c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
     out += [('num:%d' % (i + 1), 'bella', n + '.') for i, n in enumerate(NUMS)]
+    out += [('key:0', 'bella', 'zero.'), ('key:*', 'bella', 'star.'), ('key:#', 'bella', 'pound.')]
     out += [('word:' + w[0], 'bella', w[0].lower() + '!') for w in words('WORDS')]
     for w in words('ABC'):
         thing = w[1].replace('-', ' ')

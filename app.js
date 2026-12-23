@@ -77,6 +77,7 @@
   function wordsFor(id) {
     var p = id.split(':');
     if (p[0] === 'card') return p[1] === 'X' ? 'Box ends with x' : p[1].toLowerCase() + ' is for ' + p[2];
+    if (p[0] === 'key') return { 0: 'zero', '*': 'star', '#': 'pound' }[p[1]];
     if (p[0] === 'ask') return 'I want ' + p[1] + ' ' + p[2] + '!';
     if (p[0] === 'num') return NUMS[p[1] - 1];
     if (p[0] === 'letter') return p[1].toLowerCase(); // iOS reads a lone "A" as "capital A"
@@ -261,11 +262,12 @@
     $('pad').appendChild(key('', p[0], p[1], function () {
       dialed = (dialed + p[0]).slice(-30); drawDialed();
       tone(low, low, 0.22, 'sine', 0, 0.12); tone(high, high, 0.22, 'sine', 0, 0.12);
+      say([(/[1-9]/.test(p[0]) ? 'num:' : 'key:') + p[0]], 0.15);
     }));
   });
   press($('undial'), function () { dialed = dialed.slice(0, -1); drawDialed(); });
   $('call').onclick = function () {
-    round++;
+    round++; hush();
     $('phone').classList.add('incall'); $('who').textContent = dialed.slice(-14); $('timer').textContent = 'calling…';
     function ring() { tone(440, 430, 1, 'sine', 0, 0.12); tone(480, 470, 1, 'sine', 0, 0.12); }
     ring(); later(ring, 2000);
@@ -275,7 +277,7 @@
     $('timer').textContent = Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2);
     later(function () { tick(n + 1); }, 1000);
   }
-  function hangUp() { round++; $('phone').classList.remove('incall'); dialed = ''; drawDialed(); }
+  function hangUp() { round++; hush(); $('phone').classList.remove('incall'); dialed = ''; drawDialed(); }
   $('hangup').onclick = function () { hangUp(); tone(480, 300, 0.25); };
 
   // ---------- Pretend messages (nothing is sent or saved) ----------
