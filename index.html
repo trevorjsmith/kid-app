@@ -24,6 +24,7 @@
   <button class="tile camera" data-go="camera" aria-label="Camera"><b>📷</b></button>
   <button class="tile phone" data-go="phone" aria-label="Pretend phone"><b>📞</b></button>
   <button class="tile messages" data-go="messages" aria-label="Pretend messages"><b>💬</b></button>
+  <button class="tile music" data-go="music" aria-label="Music"><i></i><i></i><i></i><i></i><i></i></button>
   <div id="grownups">Grown-ups: press and hold here</div>
 </div>
 
@@ -80,6 +81,12 @@
   <div id="strip"></div>
   <div class="bar mid"><button id="snap" aria-label="Take photo"></button></div>
   <input type="file" id="file" accept="image/*" capture="environment">
+</div>
+
+<div id="music" class="screen">
+  <div class="bar"><button class="round back" aria-label="Home">🏠</button><button id="instrument" aria-label="Switch xylophone and drums"><span>🌈</span><span>🥁</span></button><button class="round" id="beat" aria-label="Play-along beat">▶</button></div>
+  <div id="xylo" class="play"></div>
+  <div id="drums" class="play"></div>
 </div>
 
 <div id="match" class="screen">

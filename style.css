@@ -6,7 +6,7 @@ button:active{transform:scale(.95)}
 .screen.on{display:flex}
 #home.on{flex-flow:row wrap}
 #grownups{width:100%;height:30px;line-height:30px;text-align:center;font-size:13px;color:#8d7f63}
-.tile{width:calc(50% - 12px);height:calc(25% - 20px);margin:6px;border-radius:30px;color:#fff;font-size:54px;box-shadow:inset 0 -8px 0 rgba(0,0,0,.14)}
+.tile{width:calc(50% - 12px);height:calc(20% - 18px);margin:6px;border-radius:30px;color:#fff;font-size:54px;box-shadow:inset 0 -8px 0 rgba(0,0,0,.14)}
 .tile.cards{background:#d9488a}.tile.phone{background:#34b352}.tile.messages{background:#3d8bfd}
 .tile .eye{width:30px;height:30px;margin:0 2px}.tile b{display:block;line-height:1.1}
 .tile.letters b{font-size:44px}.tile u{display:block;width:70px;height:26px;margin:8px auto 0;border-radius:8px 8px 26px 26px;background:#2b2d42}
@@ -80,6 +80,23 @@ button:active{transform:scale(.95)}
 #keys button{flex:0 1 10%;height:52px;padding:3px 2px;min-width:0}
 #keys button.w{flex-basis:15%}#keys button.sp{flex-basis:50%}
 #keys span{display:block;height:46px;line-height:46px;border-radius:8px;background:#fff;font-size:23px;box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.tile.music{width:calc(100% - 12px);background:#2b2d42;display:flex;align-items:center;justify-content:center}
+.tile.music i{width:22px;height:64px;margin:0 4px;border-radius:8px;background:#e4572e}
+.tile.music i:nth-child(2){height:56px;background:#f2b632}.tile.music i:nth-child(3){height:48px;background:#34b352}.tile.music i:nth-child(4){height:40px;background:#3d8bfd}.tile.music i:nth-child(5){height:32px;background:#d9488a}
+#instrument{background:#fff;border-radius:34px;height:68px;padding:6px}
+#instrument span{display:inline-block;width:62px;line-height:56px;border-radius:28px;font-size:32px}
+#instrument .on{background:#f2b632}
+#beat{color:#2a9d73}#beat.on{background:#2a9d73;color:#fff;animation:pulse .6s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.1)}}
+.play{display:none;flex:1;min-height:0;margin-top:14px;touch-action:none}
+.tuned #xylo{display:flex;flex-direction:column;align-items:center}
+.drumming #drums{display:flex;flex-wrap:wrap}
+#xylo div{flex:1;width:var(--len);margin:4px 0;border-radius:18px;position:relative;box-shadow:inset 0 -6px 0 rgba(0,0,0,.14)}
+#xylo div:before,#xylo div:after{content:"";position:absolute;top:50%;left:16px;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:rgba(255,255,255,.75)}
+#xylo div:after{left:auto;right:16px}
+#drums div{width:calc(50% - 12px);height:calc(33.33% - 12px);margin:6px;border-radius:36px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:34px;font-weight:bold;box-shadow:inset 0 -8px 0 rgba(0,0,0,.14)}
+.hit{animation:hit .22s ease-out}
+@keyframes hit{0%{transform:scale(.93);filter:brightness(1.25)}50%{transform:scale(1.04)}100%{transform:scale(1)}}
 .field{flex:1;position:relative;min-height:0;margin-top:8px}
 .drag{position:absolute;top:0;left:0;touch-action:none;will-change:transform}
 .drag.glide{transition:transform .3s ease-out}
@@ -128,12 +145,16 @@ button:active{transform:scale(.95)}
 #tools{margin-top:14px}#tools button{background:#fff;border-radius:16px;padding:0 12px;height:48px;font-size:16px}
 #rec:disabled,#tools button:disabled{opacity:.35}
 @media (orientation:landscape){
+ .tuned #xylo{flex-direction:row}#xylo div{margin:0 4px;width:auto;height:var(--len)}#xylo div:before,#xylo div:after{left:50%;right:auto;top:14px;margin:0 0 0 -6px}#xylo div:after{top:auto;bottom:18px}
+ #drums div{width:calc(33.33% - 12px);height:calc(50% - 12px)}
  #brushes{display:flex;justify-content:space-between;align-items:center}#colors{flex:1;max-width:350px}#sizes{margin:0 0 0 16px}#paint .round{height:48px;line-height:48px;font-size:26px}#paper{margin:8px 0}
  #book button{width:calc(16.66% - 10px);height:calc(50% - 10px)}
  #card{margin:6px 0}#card .big{font-size:80px;line-height:1}#card .pic,#card .pic.many{font-size:40px}#card .word{font-size:24px}#nav .round{height:56px;line-height:56px}
  #phone .bar{position:absolute}#pad{max-width:420px}#pad span{font-size:22px}#pad small{display:none}#dialed{height:36px;line-height:36px}#callrow #call,#hangup{height:52px}#hangup{height:76px;margin:0}#face{font-size:70px;margin:0}
  #buddy{display:none}#messages .round{height:44px;line-height:44px;font-size:24px}#keys button{height:38px}#keys span{height:33px;line-height:33px}
  #mon{left:4%;margin-left:0;top:4%;width:42%;height:90%}#prompt strong{font-size:30px}#prompt span{min-height:20px;margin-top:0}#rec{height:50px}#tools{margin-top:6px}#studio label{margin-top:0;flex:1;min-width:0}#setup{display:flex}#setup label+label{margin-left:12px}#count{line-height:40px}
- .tile{width:calc(25% - 12px);height:calc(50% - 27px)}
+ .tile{width:calc(20% - 12px);height:calc(50% - 27px)}.tile.music{width:calc(40% - 12px)}
 }
 @media (prefers-reduced-motion:reduce){#yay.on{animation-timing-function:step-end}}
+@media (orientation:portrait) and (max-height:600px){.tile .eye{width:22px;height:22px}.tile.letters b{font-size:32px;line-height:1}.tile u{height:20px;margin-top:5px}}
+.tile.letters,.tile.numbers{font-size:0}

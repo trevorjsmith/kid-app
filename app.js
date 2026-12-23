@@ -147,6 +147,7 @@
     visit++;
     if (current === 'camera') stopCamera();
     if (current === 'studio') closeStudio();
+    if (current === 'music') stopBeat();
     current = name;
     hush(); show(name);
     if (name === 'cards') drawCard();
@@ -156,6 +157,7 @@
     if (name === 'numbers') { wins = 0; hungry(); }
     if (name === 'paint') { $('paint').classList.remove('choosing'); sizeCanvas(); }
     if (name === 'camera') { startCamera(); drawStrip(); }
+    if (name === 'music' && audio) out(); // ready before the first note
     if (name === 'match') deal();
     if (name === 'studio') openStudio();
   }
@@ -717,9 +719,125 @@
   } catch (e) {}
   document.addEventListener('visibilitychange', function () {
     if (document.hidden && current === 'studio') go('home');
+    if (document.hidden) stopBeat();
     if (current !== 'camera') return;
     if (document.hidden) stopCamera(); else startCamera();
   });
+
+  // ---------- Music ----------
+  // Everything is built from simple waves. The notes are a five-note scale, so any mix sounds good.
+  var mixer = null, hiss = null, drumming = false;
+  function out() {
+    if (!mixer) { // evens out the volume when many fingers play at once
+      mixer = audio.createDynamicsCompressor();
+      mixer.threshold.value = -18; mixer.ratio.value = 12;
+      var level = audio.createGain(); level.gain.value = 0.55; // headroom, and kinder to grown-ups
+      mixer.connect(level); level.connect(audio.destination);
+    }
+    return mixer;
+  }
+  function wave(to, type, from, end, secs, vol, at) {
+    var o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(end, at + secs);
+    g.gain.setValueAtTime(0.001, at); g.gain.linearRampToValueAtTime(vol, at + 0.004); g.gain.exponentialRampToValueAtTime(0.001, at + secs);
+    o.connect(g); g.connect(to); o.start(at); o.stop(at + secs);
+  }
+  function noise(to, filter, freq, secs, vol, at) {
+    if (!hiss) {
+      hiss = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+      for (var d = hiss.getChannelData(0), i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    var n = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+    n.buffer = hiss; f.type = filter; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.001, at + secs);
+    n.connect(f); f.connect(g); g.connect(to); n.start(at); n.stop(at + secs);
+  }
+  function chime(to, f, vol, at) {
+    wave(to, 'sine', f, f, 0.9, vol, at); wave(to, 'sine', f * 4, f * 4, 0.18, vol * 0.35, at);
+  }
+  var NOTES = [523, 587, 659, 784, 880, 1047, 1175, 1319];
+  var DRUMS = [
+    ['BOOM', '#e4572e', function (o, t, v) { wave(o, 'triangle', 230, 55, 0.32, 0.8 * v, t); }],
+    ['TSSS', '#d6a21a', function (o, t, v) { noise(o, 'highpass', 6500, 0.7, 0.35 * v, t); }],
+    ['SNAP', '#2878bd', function (o, t, v) { noise(o, 'bandpass', 2200, 0.18, 0.8 * v, t); wave(o, 'triangle', 240, 150, 0.12, 0.35 * v, t); }],
+    ['DING', '#d9488a', function (o, t, v) { wave(o, 'square', 562, 562, 0.28, 0.13 * v, t); wave(o, 'square', 845, 845, 0.28, 0.13 * v, t); }],
+    ['DUM', '#8a56b8', function (o, t, v) { wave(o, 'triangle', 330, 130, 0.35, 0.7 * v, t); }],
+    ['CLAP', '#2a9d73', function (o, t, v) { for (var i = 0; i < 3; i++) noise(o, 'bandpass', 1400, i < 2 ? 0.03 : 0.2, 0.8 * v, t + i * 0.022); }]
+  ];
+  NOTES.forEach(function (f, i) {
+    var b = el('');
+    b.style.cssText = '--len:' + (100 - i * 6) + '%;background:' + ['#e4572e', '#f0862d', '#f2b632', '#34b352', '#22a6a1', '#3d8bfd', '#8a56b8', '#d9488a'][i];
+    b.hit = function () { chime(out(), f, 0.3, audio.currentTime); };
+    $('xylo').appendChild(b);
+  });
+  DRUMS.forEach(function (d) {
+    var b = el('', d[0]);
+    b.style.background = d[1];
+    b.hit = function () { d[2](out(), audio.currentTime, 1); };
+    $('drums').appendChild(b);
+  });
+  // Several fingers can play, and sliding across the xylophone rings each bar.
+  function playable(box, slides) {
+    var on = {};
+    function strike(id, x, y) {
+      var b = document.elementFromPoint(x, y);
+      if (!b || !b.hit || b.parentNode !== box) { on[id] = null; return; }
+      if (on[id] === b) return;
+      on[id] = b; lastPlayed = Date.now();
+      if (audio) b.hit();
+      replay(b, 'hit');
+    }
+    box.addEventListener('touchstart', function (e) {
+      e.preventDefault(); wake();
+      each(e.changedTouches, function (t) { delete on[t.identifier]; strike(t.identifier, t.clientX, t.clientY); });
+    }, { passive: false });
+    box.addEventListener('touchmove', function (e) {
+      e.preventDefault();
+      if (slides) each(e.changedTouches, function (t) { strike(t.identifier, t.clientX, t.clientY); });
+    }, { passive: false });
+    ['touchend', 'touchcancel'].forEach(function (n) {
+      box.addEventListener(n, function (e) { each(e.changedTouches, function (t) { delete on[t.identifier]; }); });
+    });
+    box.addEventListener('mousedown', function (e) { wake(); delete on.m; strike('m', e.clientX, e.clientY); });
+    box.addEventListener('mousemove', function (e) { if (slides && e.buttons) strike('m', e.clientX, e.clientY); });
+  }
+  playable($('xylo'), true); playable($('drums'), false);
+
+  // A soft loop to play along with. It stops after a minute with nobody playing.
+  var beatTimer = null, beatOut = null, beatAt = 0, beatStep = 0, lastPlayed = 0;
+  var BASS = [262, 0, 0, 262, 330, 0, 0, 0, 220, 0, 0, 220, 262, 0, 0, 0, 196, 0, 0, 196, 294, 0, 0, 0, 262, 0, 0, 330, 392, 0, 0, 0];
+  function beatTick() {
+    if (Date.now() - lastPlayed > 60000) { stopBeat(); return; }
+    if (audio.state !== 'running') return;
+    beatAt = Math.max(beatAt, audio.currentTime + 0.05);
+    while (beatAt < audio.currentTime + 0.35) {
+      var k = beatStep % 8;
+      if (k === 0 || k === 4) DRUMS[0][2](beatOut, beatAt, 0.35);
+      if (k === 2 || k === 6) noise(beatOut, 'bandpass', 2200, 0.1, 0.16, beatAt);
+      if (k % 2) noise(beatOut, 'highpass', 7000, 0.05, 0.08, beatAt);
+      if (BASS[beatStep]) wave(beatOut, 'triangle', BASS[beatStep], BASS[beatStep], 0.3, 0.13, beatAt);
+      beatStep = (beatStep + 1) % BASS.length; beatAt += 0.3;
+    }
+  }
+  function stopBeat() {
+    if (!beatTimer) return;
+    clearInterval(beatTimer); beatTimer = null; beatOut.disconnect();
+    $('beat').textContent = '▶'; $('beat').classList.remove('on');
+  }
+  $('beat').onclick = function () {
+    if (beatTimer) { stopBeat(); return; }
+    if (!audio) return;
+    beatOut = audio.createGain(); beatOut.connect(out());
+    beatStep = 0; beatAt = 0; lastPlayed = Date.now();
+    beatTimer = setInterval(beatTick, 100); beatTick();
+    $('beat').textContent = '■'; $('beat').classList.add('on');
+  };
+  function drawInstrument() {
+    $('music').classList.toggle('drumming', drumming); $('music').classList.toggle('tuned', !drumming);
+    each($('instrument').children, function (x, i) { x.className = (i === 1) === drumming ? 'on' : ''; });
+  }
+  $('instrument').onclick = function () { drumming = !drumming; drawInstrument(); };
+  drawInstrument();
 
   // ---------- Matching ----------
   var PICS = '🐶 🐱 🐻 🐷 🐸 🐵 🚗 🚂 🍎 🍌 ⭐ 🎈'.split(' '), pairs = 4, open1 = null, busy = false, found = 0;
