@@ -5,25 +5,13 @@ button:active{transform:scale(.95)}
 .screen{display:none;position:absolute;top:0;left:0;right:0;bottom:0;padding:26px 12px 12px;padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));flex-direction:column}
 .screen.on{display:flex}
 #home.on{flex-flow:row wrap}
-.tile{width:calc(50% - 12px);height:calc(33.33% - 12px);margin:6px;border-radius:30px;color:#fff;font-size:54px;box-shadow:inset 0 -8px 0 rgba(0,0,0,.14)}
+#grownups{width:100%;height:30px;line-height:30px;text-align:center;font-size:13px;color:#8d7f63}
+.tile{width:calc(50% - 12px);height:calc(33.33% - 22px);margin:6px;border-radius:30px;color:#fff;font-size:54px;box-shadow:inset 0 -8px 0 rgba(0,0,0,.14)}
 .tile.match{width:calc(100% - 12px)}
 .letters{background:#e4572e}.numbers{background:#2878bd}.paint{background:#f2b632}.camera{background:#2a9d73}.tile.match{background:#8a56b8}
 .bar{display:flex;justify-content:space-between;flex:none}
 .bar.mid{justify-content:center}
 .round{width:68px;height:68px;border-radius:34px;background:#fff;font-size:34px;line-height:68px;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.12)}
-#nav .round{width:96px;height:80px;color:#e4572e}
-#card{flex:1;margin:14px 0;border-radius:36px;background:#fff;min-height:0;overflow:hidden}
-#card .big{font-size:150px;line-height:1.1;font-weight:bold}
-#card .pic{font-size:90px;line-height:1.2}
-#card .pic.many{font-size:46px;padding:0 16px}
-#card .word{font-size:34px;margin-top:6px}
-#quiz{display:none;flex:1;flex-direction:column;min-height:0}
-#ask{font-size:70px;flex:none;margin:6px auto}
-#choices{flex:1;display:flex;flex-direction:column;min-height:0}
-#choices button{flex:1;margin:7px 0;border-radius:30px;background:#fff;font-size:90px;font-weight:bold;line-height:1;min-height:0}
-#choices .no{opacity:.25}
-#choices .yes{background:#2a9d73;color:#fff}
-.quizzing #card,.quizzing #nav{display:none}.quizzing #quiz{display:flex}
 #paper{flex:1;margin:12px 0;background:#fff;border-radius:24px;overflow:hidden;min-height:0;position:relative}
 #canvas{position:absolute;top:0;left:0;width:100%;height:100%;touch-action:none}
 #colors{display:flex;justify-content:space-between;flex:none}
@@ -43,10 +31,56 @@ button:active{transform:scale(.95)}
 #yay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;font-size:170px;align-items:center;justify-content:center;pointer-events:none}
 #yay.on{display:flex;animation:pop .9s ease-out both}
 @keyframes pop{0%{transform:scale(.2)}50%{transform:scale(1.2)}100%{transform:scale(1);opacity:0}}
+.field{flex:1;position:relative;min-height:0;margin-top:8px}
+.drag{position:absolute;top:0;left:0;touch-action:none;will-change:transform}
+.drag.glide{transition:transform .3s ease-out}
+.drag.held{z-index:5}
+#hint{font-size:52px;line-height:68px}
+#skip{color:#e4572e}
+.slot{position:absolute;text-align:center;font-weight:bold;color:#e6d6b2}
+.lm{width:100%;height:100%;position:relative;text-align:center;font-weight:bold;animation:sway 1.6s ease-in-out infinite alternate}
+.lm .ch{position:absolute;left:0;right:0}
+.lm .eyes{position:absolute;top:0;left:0;right:0;z-index:1;white-space:nowrap;font-size:0}
+.eye{display:inline-block;position:relative;background:#fff;border:2px solid #2b2d42;border-radius:50%}
+.eye:after{content:"";position:absolute;width:46%;height:46%;left:27%;top:38%;border-radius:50%;background:#2b2d42;animation:look 2.7s ease-in-out infinite alternate}
+.leg{position:absolute;bottom:0;border-radius:4px;transform-origin:50% 0;animation:kick .5s ease-in-out infinite alternate}
+.leg.b{animation-direction:alternate-reverse}
+.held .lm{animation:wild .16s linear infinite alternate}
+.held .leg{animation-duration:.12s}
+.jump>*{animation:jump .45s ease-out}
+.runner{position:absolute;left:0;top:50%;margin-top:-80px;font-size:150px;line-height:160px;z-index:9;animation:run 2.4s linear both;pointer-events:none}
+@keyframes sway{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+@keyframes wild{from{transform:rotate(-12deg) scale(1.15)}to{transform:rotate(12deg) scale(1.15)}}
+@keyframes look{from{transform:translateX(-35%)}to{transform:translateX(35%)}}
+@keyframes kick{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}
+@keyframes jump{0%,100%{transform:translateY(0)}45%{transform:translateY(-46px) scale(1.12)}}
+@keyframes run{0%{transform:translateX(100vw)}25%{transform:translate(72vw,-30px)}50%{transform:translate(35vw,0)}75%{transform:translate(0,-30px)}100%{transform:translateX(-190px)}}
+#want{flex:1;margin-left:10px;min-height:68px;background:#fff;border-radius:24px;padding:4px 8px;display:flex;align-items:center;justify-content:center}
+#want b{font-size:52px;line-height:60px;margin-right:10px}
+#want span{font-size:25px;line-height:30px;text-align:left}
+#want i{font-style:normal;opacity:.25}#want i.ate{opacity:1}
+#mon{position:absolute;left:50%;top:4%;width:220px;height:48%;margin-left:-110px;border-radius:110px 110px 40px 40px;border-radius:50% 50% 22% 22%;text-align:center}
+#mon .eye{width:52px;height:52px;margin:12% 5px 0}
+#mon .mouth{position:absolute;left:25%;right:25%;bottom:22%;height:16px;border-radius:12px;background:#2b2d42;transition:all .12s}
+#mon.open .mouth{height:42%;bottom:10%;border-radius:45%}
+#mon.chomp .mouth{animation:chomp .16s linear 4 alternate}
+#mon.no{animation:no .1s linear 5 alternate}
+#mon.burp{animation:burp .7s ease-out}
+@keyframes chomp{from{height:42%}to{height:8px}}
+@keyframes no{from{transform:translateX(-14px)}to{transform:translateX(14px)}}
+@keyframes burp{0%,100%{transform:scale(1)}30%{transform:scale(1.18,.86)}60%{transform:scale(.92,1.12)}}
+.food{text-align:center}
+#studio label{display:block;font-size:14px;margin-top:12px}
+#studio input{display:block;width:100%;margin-top:6px;padding:10px 14px;font:inherit;font-size:20px;border:2px solid #e6d6b2;border-radius:14px;background:#fff;-webkit-user-select:text;user-select:text;-webkit-appearance:none}
+#count{font-size:16px;line-height:68px}
+#prompt{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;min-height:0}
+#prompt small{font-size:16px}#prompt strong{font-size:52px;line-height:1.2;word-wrap:break-word}#prompt span{font-size:16px;min-height:44px;margin-top:8px}
+#rec{width:170px;height:76px;border-radius:38px;background:#e4572e;color:#fff;font-size:24px;font-weight:bold}
+#rec.on{background:#2b2d42}
+#tools{margin-top:14px}#tools button{background:#fff;border-radius:16px;padding:0 12px;height:48px;font-size:16px}
+#tools button:disabled{opacity:.35}
 @media (orientation:landscape){
- .tile{width:calc(33.33% - 12px);height:calc(50% - 12px)}.tile.match{width:calc(66.66% - 12px)}
- #choices{flex-direction:row}#choices button{margin:7px}#ask{font-size:44px;margin:0 auto}
- #card{margin:6px 0}#card .big{font-size:80px;line-height:1}#card .pic,#card .pic.many{font-size:40px}#card .word{font-size:24px}
- #nav .round{height:56px;line-height:56px}#strip{display:none}#snap{width:64px;height:64px}
+ #mon{left:4%;margin-left:0;top:4%;width:42%;height:90%}#prompt strong{font-size:30px}#prompt span{min-height:20px;margin-top:0}#rec{height:50px}#tools{margin-top:6px}#studio label{margin-top:0}#count{line-height:40px}
+ .tile{width:calc(33.33% - 12px);height:calc(50% - 27px)}.tile.match{width:calc(66.66% - 12px)}
 }
 @media (prefers-reduced-motion:reduce){#yay.on{animation-timing-function:step-end}}

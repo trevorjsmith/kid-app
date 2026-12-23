@@ -20,17 +20,29 @@
   <button class="tile paint" data-go="paint"><b>🎨</b></button>
   <button class="tile camera" data-go="camera"><b>📷</b></button>
   <button class="tile match" data-go="match"><b>🐶 🐶</b></button>
+  <div id="grownups">Grown-ups: press and hold here</div>
 </div>
 
-<div id="cards" class="screen">
-  <div class="bar"><button class="round back" aria-label="Home">🏠</button><button class="round" id="mode" aria-label="Switch game">🔍</button></div>
-  <button id="card"></button>
-  <div id="quiz"><button id="ask" aria-label="Hear it again">🔊</button><div id="choices"></div></div>
-  <div class="bar" id="nav"><button class="round" id="prev" aria-label="Previous">◀</button><button class="round" id="next" aria-label="Next">▶</button></div>
+<div id="letters" class="screen">
+  <div class="bar"><button class="round back" aria-label="Home">🏠</button><span id="hint"></span><button class="round" id="skip" aria-label="Next word">▶</button></div>
+  <div id="yard" class="field"></div>
+</div>
+
+<div id="numbers" class="screen">
+  <div class="bar"><button class="round back" aria-label="Home">🏠</button><button id="want" aria-label="Hear it again"></button></div>
+  <div id="den" class="field"></div>
+</div>
+
+<div id="studio" class="screen">
+  <div class="bar"><button class="round back" aria-label="Home">🏠</button><span id="count"></span></div>
+  <label>Child's first name (stays on this phone)<input id="name" type="text" maxlength="10" autocomplete="off" autocorrect="off" spellcheck="false"></label>
+  <div id="prompt"><small id="kind"></small><strong id="line"></strong><span id="status"></span></div>
+  <div class="bar mid"><button id="rec">Record</button></div>
+  <div class="bar" id="tools"><button id="sPrev">◀ Back</button><button id="sPlay">Play</button><button id="sDel">Delete</button><button id="sNext">Next ▶</button></div>
 </div>
 
 <div id="paint" class="screen">
-  <div class="bar"><button class="round back" aria-label="Home">🏠</button><button class="round" id="clear" aria-label="New page">📄</button></div>
+  <div class="bar"><button class="round back" aria-label="Home">🏠</button><button class="round" id="clear" aria-label="Clear painting">🗑️</button></div>
   <div id="paper"><canvas id="canvas"></canvas></div>
   <div id="colors"></div>
 </div>

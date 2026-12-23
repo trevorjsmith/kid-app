@@ -10,27 +10,51 @@
     }
     return a;
   }
-  // Friendliest first. Without this, the browser may pick a novelty voice.
-  var VOICES = ['Ava', 'Zoe', 'Allison', 'Samantha', 'Susan', 'Google US English', 'Karen', 'Moira'];
-  if (window.speechSynthesis) speechSynthesis.getVoices(); // starts loading the list
-  function pickVoice() {
-    var all = speechSynthesis.getVoices().filter(function (v) { return /^en/i.test(v.lang); });
-    for (var i = 0; i < VOICES.length; i++) {
-      var hits = all.filter(function (v) { return v.name.indexOf(VOICES[i]) === 0; });
-      var good = hits.filter(function (v) { return /premium|enhanced/i.test(v.name + v.voiceURI); });
-      if (hits.length) return good[0] || hits[0];
-    }
-    return null;
+
+  // ---------- Sound: made-up effects plus the grown-up's own recordings ----------
+  var Ctx = window.AudioContext || window.webkitAudioContext, audio = null, clips = {}, voices = [];
+  function wake() {
+    if (!Ctx) return;
+    if (!audio) audio = new Ctx();
+    if (audio.state !== 'running' && audio.resume) { var p = audio.resume(); if (p && p.catch) p.catch(function () {}); }
   }
-  function say(text) {
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-    speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(text);
-    var v = pickVoice();
-    u.lang = 'en-US'; u.rate = 0.95; u.pitch = 1.1;
-    if (v) u.voice = v;
-    speechSynthesis.speak(u);
+  ['touchend', 'click'].forEach(function (n) { document.addEventListener(n, wake, true); });
+  function tone(from, to, secs, type, wait, vol) {
+    if (!audio) return;
+    var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + (wait || 0);
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + secs);
+    g.gain.setValueAtTime(vol || 0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + secs);
+    o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + secs);
   }
+  var sfx = {
+    squeak: function (n) { tone(320 + n * 40, 520 + n * 40, 0.16, 'triangle'); },
+    pop: function () { tone(300, 900, 0.12); },
+    nope: function () { tone(220, 140, 0.25, 'triangle'); },
+    chomp: function () { for (var i = 0; i < 3; i++) tone(260, 90, 0.09, 'square', i * 0.13, 0.08); },
+    burp: function () { for (var i = 0; i < 9; i++) tone(125 - i * 4, 80 - i * 3, 0.09, 'sawtooth', i * 0.07, 0.16); },
+    ding: function () { tone(660, 660, 0.2); tone(880, 880, 0.35, 'sine', 0.12); },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, f, 0.3, 'triangle', i * 0.12); }); }
+  };
+  function hush() { voices.forEach(function (v) { try { v.stop(); } catch (e) {} }); voices = []; }
+  // Plays recordings back to back, skipping missing ones. Returns the length in ms.
+  function say(ids, wait) {
+    hush();
+    if (!audio) return 0;
+    var start = audio.currentTime + 0.02 + (wait || 0), t = start;
+    ids.forEach(function (id) {
+      var c = clips[id];
+      if (!c) return;
+      try {
+        var b = audio.createBuffer(1, c.pcm.length, c.rate), d = b.getChannelData(0), n = audio.createBufferSource();
+        for (var i = 0; i < d.length; i++) d[i] = c.pcm[i] / 32768;
+        n.buffer = b; n.connect(audio.destination); n.start(t);
+        voices.push(n); t += b.duration + 0.06;
+      } catch (e) {}
+    });
+    return (t - start) * 1000;
+  }
+
   function yay() {
     var y = $('yay');
     y.className = ''; void y.offsetWidth; y.className = 'on';
@@ -46,84 +70,292 @@
   function go(name) {
     visit++;
     if (current === 'camera') stopCamera();
+    if (current === 'studio') closeStudio();
     current = name;
-    if (name === 'letters' || name === 'numbers') { show('cards'); startCards(name); }
-    else {
-      show(name);
-      if (name === 'home' && window.speechSynthesis) speechSynthesis.cancel();
-      if (name === 'paint') sizeCanvas();
-      if (name === 'camera') { startCamera(); drawStrip(); }
-      if (name === 'match') { pairs = 3; deal(); }
-    }
+    hush(); show(name);
+    if (name === 'letters') startLetters();
+    if (name === 'numbers') { wins = 0; hungry(); }
+    if (name === 'paint') sizeCanvas();
+    if (name === 'camera') { startCamera(); drawStrip(); }
+    if (name === 'match') { pairs = 3; deal(); }
+    if (name === 'studio') openStudio();
   }
   each(document.querySelectorAll('[data-go]'), function (b) {
     b.onclick = function () { go(b.getAttribute('data-go')); };
   });
   each(document.querySelectorAll('.back'), function (b) { b.onclick = function () { go('home'); }; });
 
-  // ---------- Letters and numbers ----------
-  var LETTERS = ('A Apple 🍎|B Bear 🐻|C Cat 🐱|D Dog 🐶|E Elephant 🐘|F Fish 🐟|G Grapes 🍇|H Horse 🐴|' +
-    'I Ice-cream 🍦|J Jeans 👖|K Key 🔑|L Lion 🦁|M Monkey 🐵|N Nose 👃|O Octopus 🐙|P Pig 🐷|Q Queen 👸|' +
-    'R Rabbit 🐰|S Star ⭐|T Turtle 🐢|U Umbrella ☔|V Violin 🎻|W Whale 🐳|X Box 📦|Y Yellow 💛|Z Zebra 🦓')
-    .split('|').map(function (s) {
-      var p = s.split(' '), w = p[1].replace('-', ' ');
-      return { key: p[0], word: w, pic: p[2], say: p[0] === 'X' ? 'X. Box ends with X.' : p[0] + '. ' + p[0] + ' is for ' + w + '.' };
+  // ---------- Dragging ----------
+  function el(cls, text) {
+    var d = document.createElement('div'); d.className = cls; if (text) d.textContent = text; return d;
+  }
+  function place(e, x, y) { e.x = x; e.y = y; e.style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
+  function glide(e, x, y) { e.classList.add('glide'); place(e, x, y); }
+  function draggable(e, on) {
+    var id = null, dx, dy;
+    function begin(i, x, y) {
+      if (e.locked || id !== null) return;
+      id = i; dx = e.x - x; dy = e.y - y;
+      e.classList.remove('glide'); e.classList.add('held'); on.start();
+    }
+    function to(x, y) { place(e, x + dx, y + dy); if (on.move) on.move(); }
+    function end() { id = null; e.classList.remove('held'); if (e.parentNode) on.end(); }
+    function mine(ev, fn) { each(ev.changedTouches, function (t) { if (t.identifier === id) fn(t); }); }
+    e.addEventListener('touchstart', function (ev) {
+      ev.preventDefault(); wake();
+      var t = ev.changedTouches[0]; begin(t.identifier, t.clientX, t.clientY);
+    }, { passive: false });
+    e.addEventListener('touchmove', function (ev) { ev.preventDefault(); mine(ev, function (t) { to(t.clientX, t.clientY); }); }, { passive: false });
+    e.addEventListener('touchend', function (ev) { mine(ev, end); });
+    e.addEventListener('touchcancel', function (ev) { mine(ev, end); });
+    e.addEventListener('mousedown', function (ev) {
+      begin('m', ev.clientX, ev.clientY);
+      if (id !== 'm') return;
+      function mv(m) { to(m.clientX, m.clientY); }
+      function up() { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); end(); }
+      window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
     });
-  var NAMES = 'one two three four five six seven eight nine ten'.split(' ');
-  var THINGS = '🍎 🐶 🐟 ⭐ 🚗 🐱 🎈 🐢 🍓 🐝'.split(' ');
-  var NUMBERS = NAMES.map(function (n, i) {
-    return { key: String(i + 1), word: n, pic: new Array(i + 2).join(THINGS[i] + ' '), many: true, say: NAMES.slice(0, i + 1).join(', ') + '!' };
+  }
+  // Runs later, unless the child has moved on to another round or screen.
+  var round = 0;
+  function later(fn, ms) {
+    var v = visit, r = round;
+    setTimeout(function () { if (v === visit && r === round) fn(); }, ms);
+  }
+  function replay(e, cls) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
+
+  // ---------- Letter monsters ----------
+  var WORDS = 'CAT 🐈|DOG 🐕|PIG 🐖|COW 🐄|BUS 🚌|BEE 🐝|SUN 🌞|FISH 🐟|FROG 🐸|DUCK 🦆'.split('|').map(function (w) {
+    var p = w.split(' '); return { text: p[0], pic: p[1], clip: 'word:' + p[0] };
   });
-  var deck = LETTERS, at = 0, quizzing = false, answer = null;
-
-  function startCards(name) {
-    deck = name === 'letters' ? LETTERS : NUMBERS;
-    at = 0; setQuiz(false);
+  var HUES = ['#e4572e', '#2878bd', '#2a9d73', '#8a56b8', '#d6881a', '#d9488a'];
+  var childName = '', words = [], wordAt = 0;
+  function startLetters() {
+    words = shuffle(WORDS); wordAt = 0;
+    var n = childName.toUpperCase().replace(/[\s'’.-]/g, '');
+    if (n) words.unshift({ text: n, pic: '🥳', clip: 'word:name' });
+    spell();
   }
-  function setQuiz(on) {
-    quizzing = on;
-    $('cards').classList.toggle('quizzing', on);
-    $('mode').textContent = on ? '🃏' : '🔍';
-    if (on) newQuestion(); else drawCard();
+  function letterMonster(ch, s, h, hue) {
+    var e = el('drag'), m = el('lm'), eyes = el('eyes'), c = el('ch', ch), i, k, leg;
+    e.style.width = s + 'px'; e.style.height = h + 'px'; m.style.color = hue;
+    for (i = 0; i < 2; i++) {
+      k = el('eye'); k.style.width = k.style.height = s * 0.3 + 'px'; eyes.appendChild(k);
+      leg = el('leg' + (i ? ' b' : ''));
+      leg.style.cssText = 'background:' + hue + ';width:' + s * 0.08 + 'px;height:' + s * 0.24 + 'px;left:' + (i ? 60 : 32) + '%';
+      m.appendChild(leg);
+    }
+    c.style.cssText = 'top:' + s * 0.2 + 'px;font-size:' + s + 'px;line-height:' + s + 'px';
+    m.appendChild(eyes); m.appendChild(c); e.appendChild(m);
+    return e;
   }
-  function div(cls, text) {
-    var d = document.createElement('div'); d.className = cls; d.textContent = text; return d;
-  }
-  function drawCard() {
-    var c = deck[at], el = $('card');
-    el.innerHTML = '';
-    el.appendChild(div('big', deck === LETTERS ? c.key + c.key.toLowerCase() : c.key));
-    el.appendChild(div('pic' + (c.many ? ' many' : ''), c.pic));
-    el.appendChild(div('word', c.word));
-    say(c.say);
-  }
-  function move(d) { at = (at + d + deck.length) % deck.length; drawCard(); }
-  $('card').onclick = function () { say(deck[at].say); };
-  $('next').onclick = function () { move(1); };
-  $('prev').onclick = function () { move(-1); };
-  $('mode').onclick = function () { setQuiz(!quizzing); };
-
-  function ask() { say('Find the ' + (deck === LETTERS ? 'letter ' : 'number ') + answer.key + '.'); }
-  $('ask').onclick = function () { ask(); };
-  function newQuestion() {
-    var last = answer, three = shuffle(deck.filter(function (c) { return c !== last; })).slice(0, 3);
-    var box = $('choices'), solved = false;
-    answer = three[Math.floor(Math.random() * 3)];
-    box.innerHTML = '';
-    three.forEach(function (c) {
-      var b = document.createElement('button');
-      b.textContent = c.key;
-      b.onclick = function () {
-        if (solved) return;
-        if (c !== answer) { b.className = 'no'; ask(); return; }
-        solved = true; b.className = 'yes';
-        say('Yes! ' + c.key + '!'); yay();
-        var v = visit;
-        setTimeout(function () { if (v === visit && quizzing) newQuestion(); }, 1800);
-      };
-      box.appendChild(b);
+  function spell() {
+    round++;
+    var w = words[wordAt], chars = w.text.split(''), n = chars.length, box = $('yard');
+    box.innerHTML = ''; $('hint').textContent = w.pic;
+    var W = box.clientWidth, H = box.clientHeight, s = Math.floor(Math.min(100, W / n, H / 4.2)), h = s * 1.35;
+    var x0 = (W - s * n) / 2, y0 = (H - h) / 2, left = n, team = [];
+    var slots = chars.map(function (ch, i) {
+      var d = el('slot', ch);
+      d.style.cssText = 'left:' + (x0 + i * s) + 'px;top:' + (y0 + s * 0.2) + 'px;width:' + s + 'px;font-size:' + s + 'px;line-height:' + s + 'px';
+      box.appendChild(d); return { ch: ch, x: x0 + i * s, y: y0, full: false };
     });
-    ask();
+    var topN = Math.ceil(n / 2);
+    shuffle(chars).forEach(function (ch, i) {
+      var top = i < topN, inRow = top ? topN : n - topN, col = top ? i : i - topN;
+      var cell = W / inRow, x = col * cell + (cell - s) / 2, room = Math.max(0, y0 - h);
+      var y = (top ? 0 : y0 + h) + Math.random() * room;
+      var e = letterMonster(ch, s, h, HUES[i % HUES.length]);
+      place(e, x, y); box.appendChild(e);
+      draggable(e, {
+        start: function () { if (!say(['letter:' + ch])) sfx.squeak(i); },
+        end: function () {
+          var best = null, far = Math.max(s, 60);
+          slots.forEach(function (k) {
+            var d = Math.sqrt(Math.pow(k.x - e.x, 2) + Math.pow(k.y - e.y, 2));
+            if (!k.full && k.ch === ch && d < far) { far = d; best = k; }
+          });
+          if (!best) { glide(e, x, y); return; }
+          best.full = true; e.locked = true; glide(e, best.x, best.y); sfx.pop();
+          team[slots.indexOf(best)] = e;
+          if (!--left) later(function () { celebrate(w, team); }, 600);
+        }
+      });
+    });
+  }
+  function celebrate(w, team) {
+    var i = 0;
+    (function hop() {
+      if (i < team.length) {
+        replay(team[i], 'jump');
+        var ms = say(['letter:' + w.text[i]]);
+        if (!ms) sfx.squeak(i * 2);
+        i++; later(hop, Math.max(430, ms)); return;
+      }
+      sfx.win(); say([w.clip, 'done'], 0.4);
+      team.forEach(function (e) { replay(e, 'jump'); });
+      $('yard').appendChild(el('runner', w.pic));
+      later(nextWord, 3200);
+    })();
+  }
+  function nextWord() { hush(); wordAt = (wordAt + 1) % words.length; spell(); }
+  $('skip').onclick = nextWord;
+
+  // ---------- Feed the monster ----------
+  var NUMS = 'one two three four five six seven eight nine ten'.split(' ');
+  var FOODS = 'apples 🍎|bananas 🍌|strawberries 🍓|cookies 🍪|carrots 🥕'.split('|').map(function (f) {
+    var p = f.split(' '); return { word: p[0], pic: p[1] };
+  });
+  var wins = 0, request = [];
+  function hungry() {
+    round++;
+    var max = wins < 3 ? 3 : wins < 6 ? 5 : 10, n = 2 + Math.floor(Math.random() * (max - 1));
+    var pick = shuffle(FOODS), good = pick[0], bad = pick[1], ate = 0, box = $('den'), want = $('want'), i;
+    want.innerHTML = '';
+    var num = document.createElement('b'), row = document.createElement('span'); num.textContent = n;
+    for (i = 0; i < n; i++) { var k = document.createElement('i'); k.textContent = good.pic; row.appendChild(k); }
+    want.appendChild(num); want.appendChild(row);
+    box.innerHTML = '';
+    var mon = el(''); mon.id = 'mon'; mon.style.background = HUES[(wins + 3) % HUES.length];
+    mon.appendChild(el('eye')); mon.appendChild(el('eye')); mon.appendChild(el('mouth')); box.appendChild(mon);
+    mon.onclick = function () { say(request); };
+
+    var W = box.clientWidth, H = box.clientHeight, wide = W > H, items = [];
+    var tx = wide ? W * 0.5 : 0, ty = wide ? 0 : H * 0.56, tw = W - tx, th = H - ty;
+    for (i = 0; i < n + 1; i++) items.push(good);
+    items.push(bad, bad); items = shuffle(items);
+    var cols = Math.max(2, Math.ceil(Math.sqrt(items.length * tw / th))), rows = Math.ceil(items.length / cols);
+    var size = Math.min(tw / cols, th / rows, 92);
+    items.forEach(function (f, i) {
+      var e = el('drag food', f.pic), x = tx + (i % cols + 0.5) * tw / cols - size / 2, y = ty + (Math.floor(i / cols) + 0.5) * th / rows - size / 2;
+      e.style.cssText = 'width:' + size + 'px;height:' + size + 'px;font-size:' + size * 0.74 + 'px;line-height:' + size + 'px';
+      place(e, x, y); box.appendChild(e);
+      function near() {
+        var cx = e.x + size / 2, cy = e.y + size / 2;
+        return cx > mon.offsetLeft - 15 && cx < mon.offsetLeft + mon.offsetWidth + 15 && cy > mon.offsetTop - 15 && cy < mon.offsetTop + mon.offsetHeight + 15;
+      }
+      draggable(e, {
+        start: function () { sfx.pop(); },
+        move: function () { mon.classList.toggle('open', near() && ate < n); },
+        end: function () {
+          mon.classList.remove('open');
+          if (!near() || ate >= n) { glide(e, x, y); return; }
+          if (f !== good) { glide(e, x, y); replay(mon, 'no'); sfx.nope(); return; }
+          box.removeChild(e); row.children[ate].className = 'ate'; ate++;
+          replay(mon, 'chomp'); sfx.chomp();
+          var ms = say(['num:' + ate], 0.3);
+          if (ate < n) return;
+          each(box.querySelectorAll('.food'), function (o) { o.locked = true; });
+          later(function () {
+            mon.classList.remove('chomp'); replay(mon, 'burp'); sfx.burp();
+            var end = say(['yum'], 0.8);
+            wins++; later(function () { sfx.win(); later(hungry, 1100); }, 1000 + end);
+          }, 900 + ms);
+        }
+      });
+    });
+    request = ['want', 'num:' + n, 'food:' + good.word];
+    say(request, 0.2);
+  }
+  $('want').onclick = function () { say(request); };
+  window.addEventListener('resize', function () {
+    if (current === 'letters') later(spell, 150);
+    if (current === 'numbers') later(hungry, 150);
+  });
+
+  // ---------- Grown-ups: record your own voice (stays on this phone) ----------
+  var hold = null, script = [], line = 0, mic = null, rec = null, asking = false;
+  function holdOn(e) { e.preventDefault(); clearTimeout(hold); hold = setTimeout(function () { wake(); go('studio'); }, 2000); }
+  function holdOff() { clearTimeout(hold); }
+  $('grownups').addEventListener('touchstart', holdOn, { passive: false });
+  $('grownups').addEventListener('mousedown', holdOn);
+  ['touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(function (n) { $('grownups').addEventListener(n, holdOff); });
+
+  function buildScript() {
+    script = [];
+    function add(id, kind, text) { script.push({ id: id, kind: kind, text: text }); }
+    if (childName) add('word:name', 'Say the name', childName);
+    add('want', 'Hungry monster says', 'I want…');
+    add('yum', 'Full monster says', 'Yum! All done!');
+    add('done', 'After spelling a word', 'You did it!');
+    NUMS.forEach(function (n, i) { add('num:' + (i + 1), 'Say the number', n); });
+    FOODS.forEach(function (f) { add('food:' + f.word, 'Say the food', f.word); });
+    WORDS.forEach(function (w) { add(w.clip, 'Say the word', w.text.toLowerCase()); });
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(function (c) { add('letter:' + c, 'Say the letter (its name or its sound)', c); });
+  }
+  function openStudio() {
+    $('name').value = childName; buildScript(); line = 0;
+    while (line < script.length - 1 && clips[script[line].id]) line++;
+    drawLine('');
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+  }
+  function closeStudio() {
+    $('name').blur(); saveName(); stopRec(true);
+    if (mic) mic.getTracks().forEach(function (t) { t.stop(); });
+    mic = null;
+  }
+  function drawLine(msg) {
+    var l = script[line], has = !!clips[l.id];
+    $('kind').textContent = l.kind; $('line').textContent = l.text;
+    $('count').textContent = script.filter(function (x) { return clips[x.id]; }).length + ' of ' + script.length + ' recorded';
+    $('status').textContent = msg || (has ? '✓ Recorded' : 'Not recorded yet');
+    $('sPlay').disabled = $('sDel').disabled = !has;
+    $('rec').textContent = rec ? 'Stop' : has ? 'Record again' : 'Record';
+    $('rec').className = rec ? 'on' : '';
+  }
+  function saveName() {
+    var n = $('name').value.trim();
+    if (n === childName) return;
+    childName = n; put('name', n);
+    // An old recording would say the wrong name.
+    if (clips['word:name']) { delete clips['word:name']; put('clip:word:name', null); }
+  }
+  $('name').onchange = function () { saveName(); stopRec(true); buildScript(); line = 0; drawLine(''); };
+  function step(d) { stopRec(true); hush(); line = (line + d + script.length) % script.length; drawLine(''); }
+  $('sPrev').onclick = function () { step(-1); };
+  $('sNext').onclick = function () { step(1); };
+  $('sPlay').onclick = function () { say([script[line].id]); };
+  $('sDel').onclick = function () {
+    var id = script[line].id; stopRec(true); hush(); delete clips[id]; put('clip:' + id, null); drawLine('Deleted');
+  };
+  $('rec').onclick = function () {
+    if (rec) { stopRec(false); return; }
+    if (asking) return;
+    if (!audio || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { drawLine('This iOS version can’t record in a web app.'); return; }
+    if (mic) { startRec(); return; }
+    asking = true;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
+      asking = false;
+      if (current !== 'studio') { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      mic = s; startRec();
+    }).catch(function () { asking = false; if (current === 'studio') drawLine('No microphone access. Tap Record and choose Allow.'); });
+  };
+  function startRec() {
+    hush(); wake();
+    var r = { parts: [], src: audio.createMediaStreamSource(mic), node: audio.createScriptProcessor(4096, 1, 1) };
+    r.node.onaudioprocess = function (e) { r.parts.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+    r.src.connect(r.node); r.node.connect(audio.destination);
+    r.timer = setTimeout(function () { stopRec(false); }, 5000);
+    rec = r; drawLine('Listening… tap Stop when done');
+  }
+  function stopRec(discard) {
+    if (!rec) return;
+    var r = rec; rec = null; clearTimeout(r.timer);
+    r.node.onaudioprocess = null; r.src.disconnect(); r.node.disconnect();
+    if (discard) return;
+    var all = [], peak = 0, i, j;
+    r.parts.forEach(function (p) { for (var k = 0; k < p.length; k++) { all.push(p[k]); peak = Math.max(peak, Math.abs(p[k])); } });
+    if (peak < 0.01) { drawLine('I didn’t hear anything. Try again.'); return; }
+    // Trim the quiet ends and even out the volume.
+    var quiet = Math.max(0.006, peak * 0.06), pad = Math.round(audio.sampleRate * 0.08);
+    for (i = 0; i < all.length && Math.abs(all[i]) < quiet;) i++;
+    for (j = all.length - 1; j > i && Math.abs(all[j]) < quiet;) j--;
+    all = all.slice(Math.max(0, i - pad), j + pad);
+    var pcm = new Int16Array(all.length), gain = 0.9 / peak * 32767, id = script[line].id;
+    for (i = 0; i < all.length; i++) pcm[i] = all[i] * gain;
+    clips[id] = { rate: audio.sampleRate, pcm: pcm };
+    put('clip:' + id, clips[id], function () { if (current === 'studio') drawLine('Couldn’t save this one. The phone may be full.'); });
+    drawLine('✓ Recorded'); say([id]);
   }
 
   // ---------- Painting ----------
@@ -229,25 +461,38 @@
     i.onload = function () { keep(i, i.naturalWidth, i.naturalHeight, false); URL.revokeObjectURL(url); };
     i.src = url;
   };
-  function save() {
-    if (!db) return;
-    try { db.transaction('kv', 'readwrite').objectStore('kv').put(photos, 'photos'); } catch (e) {}
+  function put(key, val, failed) {
+    failed = failed || function () {};
+    if (!db) { failed(); return; }
+    try {
+      var tx = db.transaction('kv', 'readwrite'), store = tx.objectStore('kv');
+      tx.onerror = tx.onabort = failed;
+      if (val === null) store.delete(key); else store.put(val, key);
+    } catch (e) { failed(); }
   }
+  function save() { put('photos', photos); }
   try {
     var open = indexedDB.open('kid-app', 1);
     open.onupgradeneeded = function () { open.result.createObjectStore('kv'); };
     open.onsuccess = function () {
       db = open.result;
-      var get = db.transaction('kv').objectStore('kv').get('photos');
-      get.onsuccess = function () {
-        var fresh = photos.length;
-        photos = photos.concat(get.result || []).slice(0, MAX_PHOTOS);
-        if (fresh) save();
-        if (current === 'camera') drawStrip();
+      db.transaction('kv').objectStore('kv').openCursor().onsuccess = function (e) {
+        var c = e.target.result;
+        if (!c) return;
+        if (c.key === 'name') childName = c.value;
+        else if (c.key.indexOf('clip:') === 0) clips[c.key.slice(5)] = c.value;
+        else if (c.key === 'photos') {
+          var fresh = photos.length;
+          photos = photos.concat(c.value).slice(0, MAX_PHOTOS);
+          if (fresh) save();
+          if (current === 'camera') drawStrip();
+        }
+        c.continue();
       };
     };
   } catch (e) {}
   document.addEventListener('visibilitychange', function () {
+    if (document.hidden && current === 'studio') go('home');
     if (current !== 'camera') return;
     if (document.hidden) stopCamera(); else startCamera();
   });
@@ -274,8 +519,8 @@
     var a = open1, v = visit; open1 = null;
     if (a.pic === pic) {
       a.b.className = b.className = 'done';
-      if (++found < pairs) { say('Match!'); return; }
-      say('You did it!'); yay(); busy = true;
+      if (++found < pairs) { sfx.ding(); return; }
+      sfx.win(); say(['done'], 0.5); yay(); busy = true;
       setTimeout(function () {
         if (v !== visit) return;
         pairs = pairs === 3 ? 4 : 6; deal();
