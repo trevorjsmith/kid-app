@@ -1,7 +1,7 @@
 // Cache first, so it opens instantly and works offline.
 // Change VERSION with every release: all files then update together.
-var VERSION = 'v6', CACHE = 'kid-app-' + VERSION;
-var FILES = ['./', 'index.html', 'style.css', 'app.js', 'icon.png', 'manifest.json'];
+var VERSION = 'v7', CACHE = 'kid-app-' + VERSION;
+var FILES = ['./', 'index.html', 'style.css', 'app.js', 'voice.js', 'voice.mp3', 'icon.png', 'manifest.json'];
 self.addEventListener('install', function (e) {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(function (c) {

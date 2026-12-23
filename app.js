@@ -44,18 +44,28 @@
     win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, f, 0.3, 'triangle', i * 0.12); }); }
   };
 
+  // The built-in voice: voice.mp3 holds every clip, and voice.js says where each one is.
+  // The phone's own voice is only a backup, and for names nobody has recorded.
+  var PACK = window.VOICE || {}, pack = null, packState = 'loading';
+  if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch (e) {} } // ignore the silent switch (iOS 17+)
+  (function () {
+    function failed() { packState = 'failed'; }
+    var Off = window.OfflineAudioContext || window.webkitOfflineAudioContext, x = new XMLHttpRequest(), dec;
+    if (!Off) { failed(); return; }
+    try { dec = new Off(1, 1, 24000); } catch (e) { dec = new Off(1, 1, 44100); } // older iOS needs 44100
+    x.open('GET', 'voice.mp3'); x.responseType = 'arraybuffer'; x.onerror = failed;
+    x.onload = function () {
+      if (x.status !== 200) { failed(); return; }
+      var p = dec.decodeAudioData(x.response, function (b) { pack = b; packState = 'ready'; }, failed);
+      if (p && p.catch) p.catch(failed);
+    };
+    x.send();
+  })();
   // Friendliest first. Without this, the browser may pick a novelty voice.
   var VOICES = ['Ava', 'Zoe', 'Allison', 'Samantha', 'Susan', 'Google US English', 'Karen', 'Moira'];
   if (window.speechSynthesis) speechSynthesis.getVoices(); // starts loading the list
-  var NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Fred|Good News|Jester|Junior|Kathy|Organ|Superstar|Ralph|Trinoids|Whisper|Zarvox|Deranged|Hysterical|Pipe Organ)\b/;
-  var chosenVoice = ''; // set on the grown-ups page
-  function englishVoices() {
-    if (!window.speechSynthesis) return [];
-    return speechSynthesis.getVoices().filter(function (v) { return /^en/i.test(v.lang) && !NOVELTY.test(v.name); });
-  }
   function pickVoice() {
-    var all = englishVoices(), mine = all.filter(function (v) { return v.voiceURI === chosenVoice; })[0];
-    if (mine) return mine;
+    var all = speechSynthesis.getVoices().filter(function (v) { return /^en/i.test(v.lang); });
     for (var i = 0; i < VOICES.length; i++) {
       var hits = all.filter(function (v) { return v.name.indexOf(VOICES[i]) === 0; });
       var good = hits.filter(function (v) { return /premium|enhanced/i.test(v.name + v.voiceURI); });
@@ -63,9 +73,10 @@
     }
     return null;
   }
-  var PHRASES = { want: 'I want', yum: 'Yum! All done!', done: 'You did it!' };
+  var PHRASES = { yum: 'Yum! All done!', done: 'You did it!' };
   function wordsFor(id) {
     var p = id.split(':');
+    if (p[0] === 'ask') return 'I want ' + p[1] + ' ' + p[2] + '!';
     if (p[0] === 'num') return NUMS[p[1] - 1];
     if (p[0] === 'letter') return p[1].toLowerCase(); // iOS reads a lone "A" as "capital A"
     if (p[0] === 'word') return p[1].toLowerCase();
@@ -78,8 +89,8 @@
     if (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
   }
   // Says one thing, using a recording if there is one, then calls next.
-  function sayOne(id, next) {
-    var over = false, timer, c = clips[id];
+  function sayOne(id, next, tries) {
+    var over = false, timer, c = id.indexOf('name:') === 0 && clips[id], at = PACK[id];
     function end() { if (!over) { over = true; clearTimeout(timer); next(); } }
     if (c && audio) {
       try {
@@ -88,6 +99,16 @@
         n.buffer = b; n.connect(audio.destination); n.start(0); voices.push(n);
         timer = setTimeout(end, b.duration * 1000 + 60); return;
       } catch (e) {}
+    }
+    if (at && audio && packState === 'loading' && (tries || 0) < 40) { // still opening: wait up to 4 seconds
+      var me = talk;
+      setTimeout(function () { if (me === talk) sayOne(id, next, (tries || 0) + 1); }, 100); return;
+    }
+    if (at && audio && pack) {
+      var a = audio.createBufferSource();
+      a.buffer = pack; a.connect(audio.destination);
+      a.start(0, Math.max(0, at[0] - 0.02), at[1] + 0.1); // the clips have 0.3s of silence between them
+      voices.push(a); timer = setTimeout(end, at[1] * 1000 + 80); return;
     }
     if (!window.speechSynthesis) { timer = setTimeout(end, 400); return; }
     var text = wordsFor(id), u = new SpeechSynthesisUtterance(text), v = pickVoice();
@@ -410,7 +431,7 @@
         }
       });
     });
-    request = clips.want ? ['want', 'num:' + n, 'food:' + good.word] : ['say:I want ' + n + ' ' + good.word + '!'];
+    request = ['ask:' + n + ':' + good.word];
     say(request);
   }
   $('want').onclick = function () { if (request) say(request); };
@@ -428,55 +449,27 @@
   ['touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(function (n) { $('grownups').addEventListener(n, holdOff); });
 
   function buildScript() {
-    script = [];
-    function add(id, kind, text) { script.push({ id: id, kind: kind, text: text }); }
-    kids().forEach(function (k) { add('name:' + k, 'Say the name', k); });
-    add('want', 'Hungry monster says', 'I want…');
-    add('yum', 'Full monster says', 'Yum! All done!');
-    add('done', 'After spelling a word', 'You did it!');
-    NUMS.forEach(function (n, i) { add('num:' + (i + 1), 'Say the number', n); });
-    FOODS.forEach(function (f) { add('food:' + f.word, 'Say the food', f.word); });
-    WORDS.forEach(function (w) { add(w.clip, 'Say the word', w.text.toLowerCase()); });
-    'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(function (c) { add('letter:' + c, 'Say the letter (its name or its sound)', c); });
+    script = kids().map(function (k) { return { id: 'name:' + k, text: k }; });
   }
   function openStudio() {
-    $('name').value = childName; drawVoices(); buildScript(); line = 0;
+    $('name').value = childName; buildScript(); line = 0;
     while (line < script.length - 1 && clips[script[line].id]) line++;
     drawLine('');
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   }
-  function drawVoices() {
-    var box = $('voice'), seen = {};
-    box.innerHTML = '';
-    function add(value, text) { var o = document.createElement('option'); o.value = value; o.textContent = text; box.appendChild(o); }
-    add('', 'Automatic');
-    englishVoices().sort(function (a, b) {
-      var us = /US/.test(b.lang) - /US/.test(a.lang);
-      return us || (a.name < b.name ? -1 : 1);
-    }).forEach(function (v) {
-      if (seen[v.voiceURI]) return;
-      seen[v.voiceURI] = true;
-      add(v.voiceURI, v.name.replace(/ \(English.*/, '') + (/premium|enhanced/i.test(v.voiceURI) && !/premium|enhanced/i.test(v.name) ? ' (Enhanced)' : '') + ' – ' + v.lang.slice(3, 5).toUpperCase());
-    });
-    box.value = seen[chosenVoice] ? chosenVoice : '';
-  }
-  function tryVoice() { stopRec(true); say(['say:Hi! Let’s play!', 'letter:A', 'letter:B', 'letter:C', 'say:I want 3 apples!']); }
-  $('voice').onchange = function () { chosenVoice = this.value; put('voice', chosenVoice); tryVoice(); };
-  $('hear').onclick = tryVoice;
-  if (window.speechSynthesis && speechSynthesis.addEventListener) {
-    speechSynthesis.addEventListener('voiceschanged', function () { if (current === 'studio') drawVoices(); });
-  }
+  function audioMode(m) { if (navigator.audioSession) { try { navigator.audioSession.type = m; } catch (e) {} } }
   function closeStudio() {
     $('name').blur(); saveName(); stopRec(true);
     if (mic) mic.getTracks().forEach(function (t) { t.stop(); });
-    mic = null;
+    mic = null; audioMode('playback');
   }
   function drawLine(msg) {
-    var l = script[line], has = !!clips[l.id];
-    $('kind').textContent = l.kind; $('line').textContent = l.text;
-    $('count').textContent = script.filter(function (x) { return clips[x.id]; }).length + ' of ' + script.length + ' recorded';
-    $('status').textContent = msg || (has ? '✓ Recorded' : 'Optional: uses the computer voice for now');
+    var l = script[line], has = !!l && !!clips[l.id];
+    $('kind').textContent = l ? 'Tap Record and say' : ''; $('line').textContent = l ? l.text : '';
+    $('count').textContent = l ? script.filter(function (x) { return clips[x.id]; }).length + ' of ' + script.length + ' recorded' : '';
+    $('status').textContent = msg || (!l ? 'Type a name above to add it to Letter Monsters.' : has ? '✓ Recorded' : 'Not recorded yet, so the phone’s voice will say it');
     $('sPlay').disabled = $('sDel').disabled = !has;
+    $('rec').disabled = !l; $('sPrev').disabled = $('sNext').disabled = script.length < 2;
     $('rec').textContent = rec ? 'Stop' : has ? 'Record again' : 'Record';
     $('rec').className = rec ? 'on' : '';
   }
@@ -498,7 +491,7 @@
     if (asking) return;
     if (!audio || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { drawLine('This iOS version can’t record in a web app.'); return; }
     if (mic) { startRec(); return; }
-    asking = true;
+    asking = true; audioMode('play-and-record');
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
       asking = false;
       if (current !== 'studio') { s.getTracks().forEach(function (t) { t.stop(); }); return; }
@@ -655,7 +648,6 @@
         var c = e.target.result;
         if (!c) return;
         if (c.key === 'name') childName = c.value;
-        else if (c.key === 'voice') chosenVoice = c.value;
         else if (c.key.indexOf('clip:') === 0) clips[c.key.slice(5)] = c.value;
         else if (c.key === 'photos') {
           var fresh = photos.length;
