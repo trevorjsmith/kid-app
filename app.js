@@ -18,7 +18,14 @@
     if (!audio) audio = new Ctx();
     if (audio.state !== 'running' && audio.resume) { var p = audio.resume(); if (p && p.catch) p.catch(function () {}); }
   }
-  ['touchend', 'click'].forEach(function (n) { document.addEventListener(n, wake, true); });
+  var primed = false;
+  function firstTap() {
+    wake();
+    if (primed || !window.speechSynthesis) return;
+    primed = true; // iOS only allows speech that first starts from a tap
+    var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u);
+  }
+  ['touchend', 'click'].forEach(function (n) { document.addEventListener(n, firstTap, true); });
   function tone(from, to, secs, type, wait, vol) {
     if (!audio) return;
     var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + (wait || 0);
@@ -36,23 +43,61 @@
     ding: function () { tone(660, 660, 0.2); tone(880, 880, 0.35, 'sine', 0.12); },
     win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, f, 0.3, 'triangle', i * 0.12); }); }
   };
-  function hush() { voices.forEach(function (v) { try { v.stop(); } catch (e) {} }); voices = []; }
-  // Plays recordings back to back, skipping missing ones. Returns the length in ms.
-  function say(ids, wait) {
-    hush();
-    if (!audio) return 0;
-    var start = audio.currentTime + 0.02 + (wait || 0), t = start;
-    ids.forEach(function (id) {
-      var c = clips[id];
-      if (!c) return;
+
+  // Friendliest first. Without this, the browser may pick a novelty voice.
+  var VOICES = ['Ava', 'Zoe', 'Allison', 'Samantha', 'Susan', 'Google US English', 'Karen', 'Moira'];
+  if (window.speechSynthesis) speechSynthesis.getVoices(); // starts loading the list
+  function pickVoice() {
+    var all = speechSynthesis.getVoices().filter(function (v) { return /^en/i.test(v.lang); });
+    for (var i = 0; i < VOICES.length; i++) {
+      var hits = all.filter(function (v) { return v.name.indexOf(VOICES[i]) === 0; });
+      var good = hits.filter(function (v) { return /premium|enhanced/i.test(v.name + v.voiceURI); });
+      if (hits.length) return good[0] || hits[0];
+    }
+    return null;
+  }
+  var PHRASES = { want: 'I want', yum: 'Yum! All done!', done: 'You did it!' };
+  function wordsFor(id) {
+    var p = id.split(':');
+    if (p[0] === 'num') return NUMS[p[1] - 1];
+    if (p[0] === 'word') return p[1].toLowerCase();
+    return PHRASES[id] || p.slice(1).join(':');
+  }
+  var talk = 0, speaking = null;
+  function hush() {
+    talk++;
+    voices.forEach(function (v) { try { v.stop(); } catch (e) {} }); voices = [];
+    if (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
+  }
+  // Says one thing, using a recording if there is one, then calls next.
+  function sayOne(id, next) {
+    var over = false, timer, c = clips[id];
+    function end() { if (!over) { over = true; clearTimeout(timer); next(); } }
+    if (c && audio) {
       try {
         var b = audio.createBuffer(1, c.pcm.length, c.rate), d = b.getChannelData(0), n = audio.createBufferSource();
         for (var i = 0; i < d.length; i++) d[i] = c.pcm[i] / 32768;
-        n.buffer = b; n.connect(audio.destination); n.start(t);
-        voices.push(n); t += b.duration + 0.06;
+        n.buffer = b; n.connect(audio.destination); n.start(0); voices.push(n);
+        timer = setTimeout(end, b.duration * 1000 + 60); return;
       } catch (e) {}
-    });
-    return (t - start) * 1000;
+    }
+    if (!window.speechSynthesis) { timer = setTimeout(end, 400); return; }
+    var text = wordsFor(id), u = new SpeechSynthesisUtterance(text), v = pickVoice();
+    u.lang = 'en-US'; u.rate = 0.9; u.pitch = 1.1; if (v) u.voice = v;
+    u.onend = u.onerror = end;
+    speaking = u; // keeps Safari from dropping it before onend fires
+    timer = setTimeout(end, 1500 + text.length * 130); // in case onend never comes
+    speechSynthesis.speak(u);
+  }
+  // Says things in order, then calls done. Anything said later cancels it.
+  function say(ids, wait, done) {
+    hush();
+    var me = talk, i = 0;
+    function next() {
+      if (me !== talk) return;
+      if (i < ids.length) sayOne(ids[i++], next); else if (done) done();
+    }
+    if (wait) setTimeout(next, wait * 1000); else next();
   }
 
   function yay() {
@@ -144,10 +189,10 @@
   var ABC = ('A Apple 🍎|B Bear 🐻|C Cat 🐱|D Dog 🐶|E Elephant 🐘|F Fish 🐟|G Grapes 🍇|H Horse 🐴|I Ice-cream 🍦|J Jeans 👖|' +
     'K Key 🔑|L Lion 🦁|M Monkey 🐵|N Nose 👃|O Octopus 🐙|P Pig 🐷|Q Queen 👸|R Rabbit 🐰|S Star ⭐|T Turtle 🐢|' +
     'U Umbrella ☔|V Violin 🎻|W Whale 🐳|X Box 📦|Y Yellow 💛|Z Zebra 🦓').split('|').map(function (t) {
-    var p = t.split(' '); return { big: p[0] + p[0].toLowerCase(), pic: p[2], word: p[1].replace('-', ' '), clip: 'letter:' + p[0] };
+    var p = t.split(' '); return { big: p[0] + p[0].toLowerCase(), pic: p[2], word: p[1].replace('-', ' '), say: ['letter:' + p[0], 'say:' + p[1].replace('-', ' ')] };
   });
   var COUNT = '🍎 🐶 🐟 ⭐ 🚗 🐱 🎈 🐢 🍓 🐝'.split(' ').map(function (t, i) {
-    return { big: String(i + 1), pic: new Array(i + 2).join(t + ' '), word: 'one two three four five six seven eight nine ten'.split(' ')[i], clip: 'num:' + (i + 1), many: true };
+    return { big: String(i + 1), pic: new Array(i + 2).join(t + ' '), word: 'one two three four five six seven eight nine ten'.split(' ')[i], say: ['num:' + (i + 1)], many: true };
   });
   var deck = ABC, cardAt = 0;
   function drawCard() {
@@ -155,12 +200,13 @@
     b.innerHTML = '';
     b.appendChild(el('big', k.big)); b.appendChild(el('pic' + (k.many ? ' many' : ''), k.pic)); b.appendChild(el('word', k.word));
     each($('deck').children, function (x, i) { x.className = (i === 0) === (deck === ABC) ? 'on' : ''; });
+    say(k.say);
   }
   function turn(d) { cardAt = (cardAt + d + deck.length) % deck.length; drawCard(); sfx.pop(); }
   $('next').onclick = function () { turn(1); };
   $('prev').onclick = function () { turn(-1); };
   $('deck').onclick = function () { deck = deck === ABC ? COUNT : ABC; cardAt = 0; drawCard(); sfx.pop(); };
-  $('card').onclick = function () { replay($('card'), 'hop'); if (!say([deck[cardAt].clip])) sfx.squeak(cardAt % 8); };
+  $('card').onclick = function () { replay($('card'), 'hop'); say(deck[cardAt].say); };
 
   // ---------- Pretend phone (only makes sounds: it cannot call anyone) ----------
   var dialed = '';
@@ -228,10 +274,14 @@
   });
   var HUES = ['#e4572e', '#2878bd', '#2a9d73', '#8a56b8', '#d6881a', '#d9488a'];
   var childName = '', words = [], wordAt = 0;
+  function kids() {
+    return childName.split(/,|&|\n/).map(function (k) { return k.trim(); }).filter(Boolean);
+  }
   function startLetters() {
     words = shuffle(WORDS); wordAt = 0;
-    var n = childName.toUpperCase().replace(/[\s'’.-]/g, '');
-    if (n) words.unshift({ text: n, pic: '🥳', clip: 'word:name' });
+    words = kids().map(function (k) {
+      return { text: k.toUpperCase().replace(/[\s'’.-]/g, '').slice(0, 10), pic: '🥳', clip: 'name:' + k };
+    }).filter(function (w) { return w.text; }).concat(words);
     spell();
   }
   function letterMonster(ch, s, h, hue) {
@@ -258,6 +308,7 @@
       d.style.cssText = 'left:' + (x0 + i * s) + 'px;top:' + (y0 + s * 0.2) + 'px;width:' + s + 'px;font-size:' + s + 'px;line-height:' + s + 'px';
       box.appendChild(d); return { ch: ch, x: x0 + i * s, y: y0, full: false };
     });
+    say([w.clip]);
     var topN = Math.ceil(n / 2);
     shuffle(chars).forEach(function (ch, i) {
       var top = i < topN, inRow = top ? topN : n - topN, col = top ? i : i - topN;
@@ -266,7 +317,7 @@
       var e = letterMonster(ch, s, h, HUES[i % HUES.length]);
       place(e, x, y); box.appendChild(e);
       draggable(e, {
-        start: function () { if (!say(['letter:' + ch])) sfx.squeak(i); },
+        start: function () { sfx.squeak(i); },
         end: function () {
           var best = null, far = Math.max(s, 60);
           slots.forEach(function (k) {
@@ -276,7 +327,7 @@
           if (!best) { glide(e, x, y); return; }
           best.full = true; e.locked = true; glide(e, best.x, best.y); sfx.pop();
           team[slots.indexOf(best)] = e;
-          if (!--left) later(function () { celebrate(w, team); }, 600);
+          say(['letter:' + ch], 0, --left ? null : function () { later(function () { celebrate(w, team); }, 350); });
         }
       });
     });
@@ -286,14 +337,11 @@
     (function hop() {
       if (i < team.length) {
         replay(team[i], 'jump');
-        var ms = say(['letter:' + w.text[i]]);
-        if (!ms) sfx.squeak(i * 2);
-        i++; later(hop, Math.max(430, ms)); return;
+        say(['letter:' + w.text[i++]], 0, function () { later(hop, 120); }); return;
       }
-      sfx.win(); say([w.clip, 'done'], 0.4);
       team.forEach(function (e) { replay(e, 'jump'); });
       $('yard').appendChild(el('runner', w.pic));
-      later(nextWord, 3200);
+      say([w.clip], 0, function () { sfx.win(); later(nextWord, 2400); });
     })();
   }
   function nextWord() { hush(); wordAt = (wordAt + 1) % words.length; spell(); }
@@ -304,7 +352,7 @@
   var FOODS = 'apples 🍎|bananas 🍌|strawberries 🍓|cookies 🍪|carrots 🥕'.split('|').map(function (f) {
     var p = f.split(' '); return { word: p[0], pic: p[1] };
   });
-  var wins = 0, request = [];
+  var wins = 0, request = null;
   function hungry() {
     round++;
     var max = wins < 3 ? 3 : wins < 6 ? 5 : 10, n = 2 + Math.floor(Math.random() * (max - 1));
@@ -316,7 +364,7 @@
     box.innerHTML = '';
     var mon = el(''); mon.id = 'mon'; mon.style.background = HUES[(wins + 3) % HUES.length];
     mon.appendChild(el('eye')); mon.appendChild(el('eye')); mon.appendChild(el('mouth')); box.appendChild(mon);
-    mon.onclick = function () { say(request); };
+    mon.onclick = function () { if (request) say(request); };
 
     var W = box.clientWidth, H = box.clientHeight, wide = W > H, items = [];
     var tx = wide ? W * 0.5 : 0, ty = wide ? 0 : H * 0.56, tw = W - tx, th = H - ty;
@@ -341,21 +389,22 @@
           if (f !== good) { glide(e, x, y); replay(mon, 'no'); sfx.nope(); return; }
           box.removeChild(e); row.children[ate].className = 'ate'; ate++;
           replay(mon, 'chomp'); sfx.chomp();
-          var ms = say(['num:' + ate], 0.3);
-          if (ate < n) return;
+          if (ate < n) { say(['num:' + ate], 0.3); return; }
+          request = null; // no repeating the order once it is full
           each(box.querySelectorAll('.food'), function (o) { o.locked = true; });
-          later(function () {
-            mon.classList.remove('chomp'); replay(mon, 'burp'); sfx.burp();
-            var end = say(['yum'], 0.8);
-            wins++; later(function () { sfx.win(); later(hungry, 1100); }, 1000 + end);
-          }, 900 + ms);
+          say(['num:' + ate], 0.3, function () {
+            later(function () {
+              mon.classList.remove('chomp'); replay(mon, 'burp'); sfx.burp();
+              say(['yum'], 0.8, function () { wins++; sfx.win(); later(hungry, 1300); });
+            }, 300);
+          });
         }
       });
     });
-    request = ['want', 'num:' + n, 'food:' + good.word];
-    say(request, 0.2);
+    request = clips.want ? ['want', 'num:' + n, 'food:' + good.word] : ['say:I want ' + n + ' ' + good.word + '!'];
+    say(request);
   }
-  $('want').onclick = function () { say(request); };
+  $('want').onclick = function () { if (request) say(request); };
   window.addEventListener('resize', function () {
     if (current === 'letters') later(spell, 150);
     if (current === 'numbers') later(hungry, 150);
@@ -372,7 +421,7 @@
   function buildScript() {
     script = [];
     function add(id, kind, text) { script.push({ id: id, kind: kind, text: text }); }
-    if (childName) add('word:name', 'Say the name', childName);
+    kids().forEach(function (k) { add('name:' + k, 'Say the name', k); });
     add('want', 'Hungry monster says', 'I want…');
     add('yum', 'Full monster says', 'Yum! All done!');
     add('done', 'After spelling a word', 'You did it!');
@@ -396,7 +445,7 @@
     var l = script[line], has = !!clips[l.id];
     $('kind').textContent = l.kind; $('line').textContent = l.text;
     $('count').textContent = script.filter(function (x) { return clips[x.id]; }).length + ' of ' + script.length + ' recorded';
-    $('status').textContent = msg || (has ? '✓ Recorded' : 'Not recorded yet');
+    $('status').textContent = msg || (has ? '✓ Recorded' : 'Optional: uses the computer voice for now');
     $('sPlay').disabled = $('sDel').disabled = !has;
     $('rec').textContent = rec ? 'Stop' : has ? 'Record again' : 'Record';
     $('rec').className = rec ? 'on' : '';
@@ -405,8 +454,6 @@
     var n = $('name').value.trim();
     if (n === childName) return;
     childName = n; put('name', n);
-    // An old recording would say the wrong name.
-    if (clips['word:name']) { delete clips['word:name']; put('clip:word:name', null); }
   }
   $('name').onchange = function () { saveName(); stopRec(true); buildScript(); line = 0; drawLine(''); };
   function step(d) { stopRec(true); hush(); line = (line + d + script.length) % script.length; drawLine(''); }
