@@ -269,7 +269,8 @@
   drawKeys();
 
   // ---------- Letter monsters ----------
-  var WORDS = 'CAT 🐈|DOG 🐕|PIG 🐖|COW 🐄|BUS 🚌|BEE 🐝|SUN 🌞|FISH 🐟|FROG 🐸|DUCK 🦆'.split('|').map(function (w) {
+  var WORDS = ('CAT 🐈|DOG 🐕|PIG 🐖|COW 🐄|BUS 🚌|BEE 🐝|SUN 🌞|FISH 🐟|FROG 🐸|DUCK 🦆|' +
+    'FOX 🦊|VAN 🚐|JET ✈️|KEY 🔑|HAT 🎩|EGG 🥚|ZOO 🦁🦒|MOON 🌙|LION 🦁|QUEEN 👸').split('|').map(function (w) {
     var p = w.split(' '); return { text: p[0], pic: p[1], clip: 'word:' + p[0] };
   });
   var HUES = ['#e4572e', '#2878bd', '#2a9d73', '#8a56b8', '#d6881a', '#d9488a'];

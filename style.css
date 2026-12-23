@@ -86,13 +86,13 @@ button:active{transform:scale(.95)}
 .held .lm{animation:wild .16s linear infinite alternate}
 .held .leg{animation-duration:.12s}
 .jump>*{animation:jump .45s ease-out}
-.runner{position:absolute;left:0;top:50%;margin-top:-80px;font-size:150px;line-height:160px;z-index:9;animation:run 2.4s linear both;pointer-events:none}
+.runner{position:absolute;white-space:nowrap;left:0;top:50%;margin-top:-80px;font-size:150px;line-height:160px;z-index:9;animation:run 2.4s linear both;pointer-events:none}
 @keyframes sway{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
 @keyframes wild{from{transform:rotate(-12deg) scale(1.15)}to{transform:rotate(12deg) scale(1.15)}}
 @keyframes look{from{transform:translateX(-35%)}to{transform:translateX(35%)}}
 @keyframes kick{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}
 @keyframes jump{0%,100%{transform:translateY(0)}45%{transform:translateY(-46px) scale(1.12)}}
-@keyframes run{0%{transform:translateX(100vw)}25%{transform:translate(72vw,-30px)}50%{transform:translate(35vw,0)}75%{transform:translate(0,-30px)}100%{transform:translateX(-190px)}}
+@keyframes run{0%{transform:translateX(100vw)}25%{transform:translate(72vw,-30px)}50%{transform:translate(35vw,0)}75%{transform:translate(0,-30px)}100%{transform:translateX(-110%)}}
 #want{flex:1;margin-left:10px;min-height:68px;background:#fff;border-radius:24px;padding:4px 8px;display:flex;align-items:center;justify-content:center}
 #want b{font-size:52px;line-height:60px;margin-right:10px}
 #want span{font-size:25px;line-height:30px;text-align:left}
