@@ -401,11 +401,11 @@
   var wins = 0, request = null;
   function hungry() {
     round++;
-    var max = wins < 3 ? 3 : wins < 6 ? 5 : 10, n = 2 + Math.floor(Math.random() * (max - 1));
+    var max = wins < 3 ? 3 : wins < 6 ? 5 : 7, n = 2 + Math.floor(Math.random() * (max - 1));
     var pick = shuffle(FOODS), good = pick[0], bad = pick[1], ate = 0, box = $('den'), want = $('want'), i;
     want.innerHTML = '';
     var num = document.createElement('b'), row = document.createElement('span'); num.textContent = n;
-    for (i = 0; i < n; i++) { var k = document.createElement('i'); k.textContent = good.pic; row.appendChild(k); }
+    row.textContent = good.pic;
     want.appendChild(num); want.appendChild(row);
     box.innerHTML = '';
     var mon = el(''); mon.id = 'mon'; mon.style.background = HUES[(wins + 3) % HUES.length];
@@ -426,24 +426,34 @@
         var cx = e.x + size / 2, cy = e.y + size / 2;
         return cx > mon.offsetLeft - 15 && cx < mon.offsetLeft + mon.offsetWidth + 15 && cy > mon.offsetTop - 15 && cy < mon.offsetTop + mon.offsetHeight + 15;
       }
+      function offer() {
+        mon.classList.remove('open');
+        if (ate >= n) { glide(e, x, y); return; }
+        if (f !== good) { glide(e, x, y); replay(mon, 'no'); sfx.nope(); return; }
+        box.removeChild(e); ate++;
+        replay(mon, 'chomp'); sfx.chomp();
+        if (ate < n) { say(['num:' + ate], 0.3); return; }
+        request = null; // no repeating the order once it is full
+        each(box.querySelectorAll('.food'), function (o) { o.locked = true; });
+        say(['num:' + ate], 0.3, function () {
+          later(function () {
+            mon.classList.remove('chomp'); replay(mon, 'burp'); sfx.burp();
+            say(['yum'], 0.8, function () { wins++; sfx.win(); later(hungry, 1300); });
+          }, 300);
+        });
+      }
+      var fromX, fromY;
       draggable(e, {
-        start: function () { sfx.pop(); },
+        start: function () { fromX = e.x; fromY = e.y; sfx.pop(); },
         move: function () { mon.classList.toggle('open', near() && ate < n); },
         end: function () {
-          mon.classList.remove('open');
-          if (!near() || ate >= n) { glide(e, x, y); return; }
-          if (f !== good) { glide(e, x, y); replay(mon, 'no'); sfx.nope(); return; }
-          box.removeChild(e); row.children[ate].className = 'ate'; ate++;
-          replay(mon, 'chomp'); sfx.chomp();
-          if (ate < n) { say(['num:' + ate], 0.3); return; }
-          request = null; // no repeating the order once it is full
-          each(box.querySelectorAll('.food'), function (o) { o.locked = true; });
-          say(['num:' + ate], 0.3, function () {
-            later(function () {
-              mon.classList.remove('chomp'); replay(mon, 'burp'); sfx.burp();
-              say(['yum'], 0.8, function () { wins++; sfx.win(); later(hungry, 1300); });
-            }, 300);
-          });
+          if (Math.abs(e.x - fromX) < 12 && Math.abs(e.y - fromY) < 12) { // a press: it flies to the mouth by itself
+            if (ate >= n) { glide(e, x, y); return; }
+            e.locked = true; mon.classList.add('open');
+            glide(e, mon.offsetLeft + (mon.offsetWidth - size) / 2, mon.offsetTop + mon.offsetHeight * 0.65 - size / 2);
+            later(function () { e.locked = false; offer(); }, 320);
+          } else if (near()) offer();
+          else { mon.classList.remove('open'); glide(e, x, y); }
         }
       });
     });

@@ -105,9 +105,8 @@ button:active{transform:scale(.95)}
 @keyframes jump{0%,100%{transform:translateY(0)}45%{transform:translateY(-46px) scale(1.12)}}
 @keyframes run{0%{transform:translateX(100vw)}25%{transform:translate(72vw,-30px)}50%{transform:translate(35vw,0)}75%{transform:translate(0,-30px)}100%{transform:translateX(-110%)}}
 #want{flex:1;margin-left:10px;min-height:68px;background:#fff;border-radius:24px;padding:4px 8px;display:flex;align-items:center;justify-content:center}
-#want b{font-size:52px;line-height:60px;margin-right:10px}
-#want span{font-size:25px;line-height:30px;text-align:left}
-#want i{font-style:normal;opacity:.25}#want i.ate{opacity:1}
+#want b{font-size:60px;line-height:60px;margin-right:14px}
+#want span{font-size:52px;line-height:60px}
 #mon{position:absolute;left:50%;top:4%;width:220px;height:48%;margin-left:-110px;border-radius:110px 110px 40px 40px;border-radius:50% 50% 22% 22%;text-align:center}
 #mon .eye{width:52px;height:52px;margin:12% 5px 0}
 #mon .mouth{position:absolute;left:25%;right:25%;bottom:22%;height:16px;border-radius:12px;background:#2b2d42;transition:all .12s}
