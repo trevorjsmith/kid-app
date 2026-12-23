@@ -155,7 +155,7 @@
     if (name === 'numbers') { wins = 0; hungry(); }
     if (name === 'paint') { $('paint').classList.remove('choosing'); sizeCanvas(); }
     if (name === 'camera') { startCamera(); drawStrip(); }
-    if (name === 'match') { pairs = 3; deal(); }
+    if (name === 'match') deal();
     if (name === 'studio') openStudio();
   }
   each(document.querySelectorAll('[data-go]'), function (b) {
@@ -720,10 +720,10 @@
   });
 
   // ---------- Matching ----------
-  var PICS = '🐶 🐱 🐻 🐷 🐸 🐵 🚗 🚂 🍎 🍌 ⭐ 🎈'.split(' '), pairs = 3, open1 = null, busy = false, found = 0;
+  var PICS = '🐶 🐱 🐻 🐷 🐸 🐵 🚗 🚂 🍎 🍌 ⭐ 🎈'.split(' '), pairs = 4, open1 = null, busy = false, found = 0;
   function deal() {
     var set = shuffle(PICS).slice(0, pairs), all = shuffle(set.concat(set)), board = $('board');
-    var wide = window.innerWidth > window.innerHeight, cols = wide ? pairs : (pairs === 6 ? 3 : 2), rows = all.length / cols;
+    var wide = window.innerWidth > window.innerHeight, cols = wide ? 4 : 2, rows = all.length / cols;
     open1 = null; busy = false; found = 0; board.innerHTML = '';
     all.forEach(function (pic) {
       var b = document.createElement('button');
@@ -745,7 +745,7 @@
       sfx.win(); say(['done'], 0.5); yay(); busy = true;
       setTimeout(function () {
         if (v !== visit) return;
-        pairs = pairs === 3 ? 4 : 6; deal();
+        deal();
       }, 2000);
     } else {
       busy = true;
