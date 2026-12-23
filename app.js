@@ -73,6 +73,9 @@
     if (current === 'studio') closeStudio();
     current = name;
     hush(); show(name);
+    if (name === 'cards') drawCard();
+    if (name === 'phone') hangUp();
+    if (name === 'messages') drawDraft();
     if (name === 'letters') startLetters();
     if (name === 'numbers') { wins = 0; hungry(); }
     if (name === 'paint') sizeCanvas();
@@ -123,6 +126,101 @@
     setTimeout(function () { if (v === visit && r === round) fn(); }, ms);
   }
   function replay(e, cls) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
+
+  // Reacts on touch-down, so fast little fingers never miss.
+  function press(b, fn) {
+    b.addEventListener('touchstart', function (e) { e.preventDefault(); wake(); b.classList.add('down'); fn(); }, { passive: false });
+    ['touchend', 'touchcancel'].forEach(function (n) { b.addEventListener(n, function () { b.classList.remove('down'); }); });
+    b.addEventListener('mousedown', function () { wake(); fn(); });
+  }
+  function key(cls, text, small, fn) {
+    var b = document.createElement('button'), s = document.createElement('span');
+    b.className = cls; s.textContent = text;
+    if (small !== null) { var m = document.createElement('small'); m.textContent = small; s.appendChild(m); }
+    b.appendChild(s); press(b, fn); return b;
+  }
+
+  // ---------- Flashcards ----------
+  var ABC = ('A Apple 🍎|B Bear 🐻|C Cat 🐱|D Dog 🐶|E Elephant 🐘|F Fish 🐟|G Grapes 🍇|H Horse 🐴|I Ice-cream 🍦|J Jeans 👖|' +
+    'K Key 🔑|L Lion 🦁|M Monkey 🐵|N Nose 👃|O Octopus 🐙|P Pig 🐷|Q Queen 👸|R Rabbit 🐰|S Star ⭐|T Turtle 🐢|' +
+    'U Umbrella ☔|V Violin 🎻|W Whale 🐳|X Box 📦|Y Yellow 💛|Z Zebra 🦓').split('|').map(function (t) {
+    var p = t.split(' '); return { big: p[0] + p[0].toLowerCase(), pic: p[2], word: p[1].replace('-', ' '), clip: 'letter:' + p[0] };
+  });
+  var COUNT = '🍎 🐶 🐟 ⭐ 🚗 🐱 🎈 🐢 🍓 🐝'.split(' ').map(function (t, i) {
+    return { big: String(i + 1), pic: new Array(i + 2).join(t + ' '), word: 'one two three four five six seven eight nine ten'.split(' ')[i], clip: 'num:' + (i + 1), many: true };
+  });
+  var deck = ABC, cardAt = 0;
+  function drawCard() {
+    var k = deck[cardAt], b = $('card');
+    b.innerHTML = '';
+    b.appendChild(el('big', k.big)); b.appendChild(el('pic' + (k.many ? ' many' : ''), k.pic)); b.appendChild(el('word', k.word));
+    each($('deck').children, function (x, i) { x.className = (i === 0) === (deck === ABC) ? 'on' : ''; });
+  }
+  function turn(d) { cardAt = (cardAt + d + deck.length) % deck.length; drawCard(); sfx.pop(); }
+  $('next').onclick = function () { turn(1); };
+  $('prev').onclick = function () { turn(-1); };
+  $('deck').onclick = function () { deck = deck === ABC ? COUNT : ABC; cardAt = 0; drawCard(); sfx.pop(); };
+  $('card').onclick = function () { replay($('card'), 'hop'); if (!say([deck[cardAt].clip])) sfx.squeak(cardAt % 8); };
+
+  // ---------- Pretend phone (only makes sounds: it cannot call anyone) ----------
+  var dialed = '';
+  function drawDialed() { $('dialed').textContent = dialed.slice(-14); }
+  ('1 |2 ABC|3 DEF|4 GHI|5 JKL|6 MNO|7 PQRS|8 TUV|9 WXYZ|* |0 +|# ').split('|').forEach(function (t, i) {
+    var p = t.split(' '), low = [697, 770, 852, 941][Math.floor(i / 3)], high = [1209, 1336, 1477][i % 3];
+    $('pad').appendChild(key('', p[0], p[1], function () {
+      dialed = (dialed + p[0]).slice(-30); drawDialed();
+      tone(low, low, 0.22, 'sine', 0, 0.12); tone(high, high, 0.22, 'sine', 0, 0.12);
+    }));
+  });
+  press($('undial'), function () { dialed = dialed.slice(0, -1); drawDialed(); });
+  $('call').onclick = function () {
+    round++;
+    $('phone').classList.add('incall'); $('who').textContent = dialed.slice(-14); $('timer').textContent = 'calling…';
+    function ring() { tone(440, 430, 1, 'sine', 0, 0.12); tone(480, 470, 1, 'sine', 0, 0.12); }
+    ring(); later(ring, 2000);
+    later(function () { sfx.ding(); tick(0); }, 4000);
+  };
+  function tick(n) {
+    $('timer').textContent = Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2);
+    later(function () { tick(n + 1); }, 1000);
+  }
+  function hangUp() { round++; $('phone').classList.remove('incall'); dialed = ''; drawDialed(); }
+  $('hangup').onclick = function () { hangUp(); tone(480, 300, 0.25); };
+
+  // ---------- Pretend messages (nothing is sent or saved) ----------
+  var draft = '', emoji = false;
+  function drawDraft() { $('draft').textContent = draft; $('draft').scrollTop = 9999; $('thread').scrollTop = $('thread').scrollHeight; }
+  function type(t) {
+    if (draft.length < 120) draft += t;
+    drawDraft(); tone(1100, 700, 0.04, 'square', 0, 0.04);
+  }
+  function drawKeys() {
+    var rows = emoji ? ['😀 😂 😍 😎 😜 😱 😴', '🐶 🐱 🐰 🦄 🐸 🐵 🐝', '❤️ ⭐ 🌈 🎈 🎂 🍦 💩'] : ['Q W E R T Y U I O P', 'A S D F G H J K L', 'Z X C V B N M'];
+    $('keys').innerHTML = '';
+    rows.forEach(function (r, i) {
+      var d = el('');
+      r.split(' ').forEach(function (k) { d.appendChild(key(emoji ? 'w' : '', k, null, function () { type(k); })); });
+      if (i === 2 && !emoji) d.appendChild(key('w', '⌫', null, erase));
+      $('keys').appendChild(d);
+    });
+    var last = el('');
+    last.appendChild(key('w', emoji ? 'ABC' : '😀', null, function () { emoji = !emoji; setTimeout(drawKeys, 0); }));
+    last.appendChild(key('sp', ' ', null, function () { type(' '); }));
+    if (emoji) last.appendChild(key('w', '⌫', null, erase));
+    $('keys').appendChild(last);
+  }
+  function erase() {
+    // Emoji can be several characters long, so remove a whole one.
+    draft = draft.replace(/(?:[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S])\uFE0F?$/, ''); drawDraft();
+  }
+  press($('send'), function () {
+    if (!draft.trim()) return;
+    var t = $('thread');
+    t.appendChild(el('', draft)); if (t.children.length > 50) t.removeChild(t.firstChild);
+    t.scrollTop = t.scrollHeight; draft = ''; drawDraft(); tone(500, 1200, 0.18);
+  });
+  $('wipe').onclick = function () { $('thread').innerHTML = ''; draft = ''; drawDraft(); };
+  drawKeys();
 
   // ---------- Letter monsters ----------
   var WORDS = 'CAT 🐈|DOG 🐕|PIG 🐖|COW 🐄|BUS 🚌|BEE 🐝|SUN 🌞|FISH 🐟|FROG 🐸|DUCK 🦆'.split('|').map(function (w) {

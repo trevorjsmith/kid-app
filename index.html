@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Play">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
 <meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
@@ -15,12 +16,35 @@
 </head>
 <body>
 <div id="home" class="screen on">
-  <button class="tile letters" data-go="letters"><b>ABC</b></button>
-  <button class="tile numbers" data-go="numbers"><b>123</b></button>
-  <button class="tile paint" data-go="paint"><b>🎨</b></button>
-  <button class="tile camera" data-go="camera"><b>📷</b></button>
-  <button class="tile match" data-go="match"><b>🐶 🐶</b></button>
+  <button class="tile cards" data-go="cards" aria-label="Flashcards"><span class="mini">A</span><span class="mini two">1</span></button>
+  <button class="tile letters" data-go="letters" aria-label="Letter monsters"><i class="eye"></i><i class="eye"></i><b>ABC</b></button>
+  <button class="tile numbers" data-go="numbers" aria-label="Feed the monster"><i class="eye"></i><i class="eye"></i><u></u></button>
+  <button class="tile match" data-go="match" aria-label="Matching"><b>🐶🐶</b></button>
+  <button class="tile paint" data-go="paint" aria-label="Painting"><b>🎨</b></button>
+  <button class="tile camera" data-go="camera" aria-label="Camera"><b>📷</b></button>
+  <button class="tile phone" data-go="phone" aria-label="Pretend phone"><b>📞</b></button>
+  <button class="tile messages" data-go="messages" aria-label="Pretend messages"><b>💬</b></button>
   <div id="grownups">Grown-ups: press and hold here</div>
+</div>
+
+<div id="cards" class="screen">
+  <div class="bar"><button class="round back" aria-label="Home">🏠</button><button id="deck" aria-label="Switch letters and numbers"><span>ABC</span><span>123</span></button></div>
+  <button id="card"></button>
+  <div class="bar" id="nav"><button class="round" id="prev" aria-label="Previous">◀</button><button class="round" id="next" aria-label="Next">▶</button></div>
+</div>
+
+<div id="phone" class="screen">
+  <div class="bar"><button class="round back" aria-label="Home">🏠</button></div>
+  <div id="dialer"><div id="dialed"></div><div id="pad"></div>
+    <div id="callrow"><span></span><button id="call" aria-label="Call">📞</button><button id="undial" aria-label="Delete">⌫</button></div></div>
+  <div id="calling"><div id="face">🙂</div><div id="who"></div><div id="timer"></div><button id="hangup" aria-label="Hang up">📞</button></div>
+</div>
+
+<div id="messages" class="screen">
+  <div class="bar"><button class="round back" aria-label="Home">🏠</button><span id="buddy">🧸</span><button class="round" id="wipe" aria-label="Clear messages">🗑️</button></div>
+  <div id="thread"></div>
+  <div id="compose"><div id="draft"></div><button id="send" aria-label="Send">⬆</button></div>
+  <div id="keys"></div>
 </div>
 
 <div id="letters" class="screen">
