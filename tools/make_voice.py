@@ -22,7 +22,10 @@ def lines():
     out = [('letter:' + c, 'bella', c + '.') for c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
     out += [('num:%d' % (i + 1), 'bella', n + '.') for i, n in enumerate(NUMS)]
     out += [('word:' + w[0], 'bella', w[0].lower() + '!') for w in words('WORDS')]
-    out += [('say:' + w[1].replace('-', ' '), 'bella', w[1].replace('-', ' ').lower() + '.') for w in words('ABC')]
+    for w in words('ABC'):
+        thing = w[1].replace('-', ' ')
+        text = 'Box ends with X.' if w[0] == 'X' else '%s is for %s.' % (w[0], thing.lower())
+        out.append(('card:%s:%s' % (w[0], thing), 'bella', text))
     out += [('done', 'bella', 'You did it!'), ('yum', 'monster', 'Yum! All done!')]
     out += [('ask:%d:%s' % (n, f[0]), 'monster', 'I want %s %s!' % (NUMS[n - 1], f[0])) for f in words('FOODS') for n in range(2, 11)]
     return out
@@ -37,7 +40,9 @@ def make(job):
     k, out = Kokoro(model, voices), []
     for id, who, text in part:
         ph = k.tokenizer.phonemize(text, 'en-us')
-        a, _ = k.create(text, voice='af_bella' if who == 'bella' else 'am_santa', speed=.9 if who == 'bella' else .95, lang='en-us')
+        if text.startswith('A is'):
+            ph = 'ˈeɪ' + ph[1:]  # the letter "ay", not the word "uh"
+        a, _ = k.create(ph, is_phonemes=True, voice='af_bella' if who == 'bella' else 'am_santa', speed=.9 if who == 'bella' else .95, lang='en-us')
         a = trim(a)
         if who == 'monster':
             with tempfile.TemporaryDirectory() as d:

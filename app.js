@@ -76,6 +76,7 @@
   var PHRASES = { yum: 'Yum! All done!', done: 'You did it!' };
   function wordsFor(id) {
     var p = id.split(':');
+    if (p[0] === 'card') return p[1] === 'X' ? 'Box ends with x' : p[1].toLowerCase() + ' is for ' + p[2];
     if (p[0] === 'ask') return 'I want ' + p[1] + ' ' + p[2] + '!';
     if (p[0] === 'num') return NUMS[p[1] - 1];
     if (p[0] === 'letter') return p[1].toLowerCase(); // iOS reads a lone "A" as "capital A"
@@ -218,7 +219,7 @@
   var ABC = ('A Apple 🍎|B Bear 🐻|C Cat 🐱|D Dog 🐶|E Elephant 🐘|F Fish 🐟|G Grapes 🍇|H Horse 🐴|I Ice-cream 🍦|J Jeans 👖|' +
     'K Key 🔑|L Lion 🦁|M Monkey 🐵|N Nose 👃|O Octopus 🐙|P Pig 🐷|Q Queen 👸|R Rabbit 🐰|S Star ⭐|T Turtle 🐢|' +
     'U Umbrella ☔|V Violin 🎻|W Whale 🐳|X Box 📦|Y Yellow 💛|Z Zebra 🦓').split('|').map(function (t) {
-    var p = t.split(' '); return { big: p[0], pic: p[2], word: p[1].replace('-', ' '), say: ['letter:' + p[0]] };
+    var p = t.split(' '); return { big: p[0], pic: p[2], word: p[1].replace('-', ' '), say: ['card:' + p[0] + ':' + p[1].replace('-', ' ')] };
   });
   var COUNT = '🍎 🐶 🐟 ⭐ 🚗 🐱 🎈 🐢 🍓 🐝'.split(' ').map(function (t, i) {
     return { big: String(i + 1), pic: new Array(i + 2).join(t + ' '), word: 'one two three four five six seven eight nine ten'.split(' ')[i], say: ['num:' + (i + 1)], many: true };

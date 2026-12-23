@@ -1,6 +1,6 @@
 // Cache first, so it opens instantly and works offline.
 // Change VERSION with every release: all files then update together.
-var VERSION = 'v9', CACHE = 'kid-app-' + VERSION;
+var VERSION = 'v10', CACHE = 'kid-app-' + VERSION;
 var FILES = ['./', 'index.html', 'style.css', 'app.js', 'pages.js', 'voice.js', 'voice.mp3', 'icon.png', 'manifest.json'];
 self.addEventListener('install', function (e) {
   self.skipWaiting();
