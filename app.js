@@ -472,16 +472,81 @@
 
   // ---------- Grown-ups: record your own voice (stays on this phone) ----------
   var hold = null, script = [], line = 0, mic = null, rec = null, asking = false;
-  function holdOn(e) { e.preventDefault(); clearTimeout(hold); hold = setTimeout(function () { wake(); go('studio'); }, 2000); }
-  function holdOff() { clearTimeout(hold); }
-  $('grownups').addEventListener('touchstart', holdOn, { passive: false });
-  $('grownups').addEventListener('mousedown', holdOn);
-  ['touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(function (n) { $('grownups').addEventListener(n, holdOff); });
+  // The secret way in: hold the first and last icons together for 3 seconds.
+  var opened = false;
+  function shownTiles() { return Array.prototype.filter.call(document.querySelectorAll('.tile'), function (t) { return !t.hidden; }); }
+  function watchHold(e) {
+    if (opened) { // lifting the fingers must not also press something
+      if (e.cancelable) e.preventDefault();
+      if (!e.touches.length) opened = false;
+      return;
+    }
+    var tiles = shownTiles(), need = [tiles[0], tiles[tiles.length - 1]];
+    var held = Array.prototype.map.call(e.touches, function (t) {
+      var x = t.target;
+      while (x && !(x.classList && x.classList.contains('tile'))) x = x.parentNode;
+      return x;
+    });
+    var ready = need.every(function (t) { return held.indexOf(t) >= 0; });
+    if (!ready) { clearTimeout(hold); hold = null; return; }
+    if (!hold) hold = setTimeout(function () { hold = null; opened = true; wake(); go('studio'); }, 3000);
+  }
+  ['touchstart', 'touchend', 'touchcancel'].forEach(function (n) { $('home').addEventListener(n, watchHold, { passive: false }); });
+
+  // Turning apps on and off
+  var APPS = { cards: '🔤 Flashcards', letters: '👀 Letter Monsters', numbers: '🍎 Feed the Monster', match: '🐶 Matching',
+    paint: '🎨 Painting', camera: '📷 Camera', phone: '📞 Phone', messages: '💬 Messages', music: '🎵 Music' };
+  var off = [];
+  try { off = JSON.parse(localStorage.getItem('off')) || []; } catch (e) {}
+  // Shares the screen among however many apps are on.
+  function drawHome() {
+    each(document.querySelectorAll('.tile'), function (t) {
+      t.hidden = off.indexOf(t.getAttribute('data-go')) >= 0; t.style.display = t.hidden ? 'none' : '';
+    });
+    var tiles = shownTiles(), n = tiles.length, wide = window.innerWidth > window.innerHeight;
+    var cols = wide ? (n < 4 ? n : Math.ceil(n / 2)) : (n < 4 ? 1 : 2), rows = Math.ceil(n / cols);
+    tiles.forEach(function (t, i) {
+      var span = i === n - 1 ? cols * rows - n + 1 : 1; // the last one fills any gap
+      t.style.width = 'calc(' + Math.floor(10000 * span / cols) / 100 + '% - 12px)';
+      t.style.height = 'calc(' + Math.floor(10000 / rows) / 100 + '% - 12px)';
+    });
+  }
+  window.addEventListener('resize', drawHome);
+  function drawApps() {
+    each($('apps').children, function (b) {
+      var on = off.indexOf(b.app) < 0;
+      b.className = on ? 'on' : ''; b.setAttribute('aria-checked', on);
+    });
+  }
+  Object.keys(APPS).forEach(function (app) {
+    var b = document.createElement('button'), p = APPS[app].split(' '), icon = document.createElement('b'), label = document.createElement('span');
+    b.app = app; b.setAttribute('role', 'switch');
+    icon.textContent = p.shift(); label.textContent = p.join(' ');
+    b.appendChild(icon); b.appendChild(label); b.appendChild(document.createElement('i'));
+    b.onclick = function () {
+      var at = off.indexOf(app);
+      if (at >= 0) off.splice(at, 1);
+      else if (shownTiles().length > 1) off.push(app);
+      else { replay(b, 'nudge'); return; } // always leave one on
+      try { localStorage.setItem('off', JSON.stringify(off)); } catch (e) {}
+      drawApps(); drawHome();
+    };
+    $('apps').appendChild(b);
+  });
+  drawHome();
+  function showTab(names) {
+    stopRec(true); hush(); $('name').blur();
+    $('studio').classList.toggle('onnames', names); $('studio').classList.toggle('onapps', !names);
+    $('tabNames').className = names ? 'on' : ''; $('tabApps').className = names ? '' : 'on';
+  }
+  $('tabApps').onclick = function () { showTab(false); };
+  $('tabNames').onclick = function () { showTab(true); };
 
   function buildScript() {
     script = kids().map(function (k) { return { id: 'name:' + k, text: k }; });
   }
   function openStudio() {
+    showTab(false); drawApps();
     $('name').value = childName; buildScript(); line = 0;
     while (line < script.length - 1 && clips[script[line].id]) line++;
     drawLine('');

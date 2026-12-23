@@ -25,7 +25,6 @@
   <button class="tile phone" data-go="phone" aria-label="Pretend phone"><b>📞</b></button>
   <button class="tile messages" data-go="messages" aria-label="Pretend messages"><b>💬</b></button>
   <button class="tile music" data-go="music" aria-label="Music"><i></i><i></i><i></i><i></i><i></i></button>
-  <div id="grownups">Grown-ups: press and hold here</div>
 </div>
 
 <div id="cards" class="screen">
@@ -59,13 +58,17 @@
 </div>
 
 <div id="studio" class="screen">
-  <div class="bar"><button class="round back" aria-label="Home">🏠</button><span id="count"></span></div>
+  <div class="bar"><button class="round back" aria-label="Home">🏠</button><div id="tabs"><button id="tabApps">Apps</button><button id="tabNames">Names</button></div></div>
+  <div id="apps"></div>
+  <div id="names">
   <div id="setup">
     <label>Names to spell, with commas between (kept on this phone)<input id="name" type="text" maxlength="80" placeholder="Sam, Alex" autocomplete="off" autocorrect="off" spellcheck="false"></label>
   </div>
   <div id="prompt"><small id="kind"></small><strong id="line"></strong><span id="status"></span></div>
   <div class="bar mid"><button id="rec">Record</button></div>
   <div class="bar" id="tools"><button id="sPrev">◀ Back</button><button id="sPlay">Play</button><button id="sDel">Delete</button><button id="sNext">Next ▶</button></div>
+  <div id="count"></div>
+  </div>
 </div>
 
 <div id="paint" class="screen">
