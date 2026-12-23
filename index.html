@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Play</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Play">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="home" class="screen on">
+  <button class="tile letters" data-go="letters"><b>ABC</b></button>
+  <button class="tile numbers" data-go="numbers"><b>123</b></button>
+  <button class="tile paint" data-go="paint"><b>🎨</b></button>
+  <button class="tile camera" data-go="camera"><b>📷</b></button>
+  <button class="tile match" data-go="match"><b>🐶 🐶</b></button>
+</div>
+
+<div id="cards" class="screen">
+  <div class="bar"><button class="round back" aria-label="Home">🏠</button><button class="round" id="mode" aria-label="Switch game">🔍</button></div>
+  <button id="card"></button>
+  <div id="quiz"><button id="ask" aria-label="Hear it again">🔊</button><div id="choices"></div></div>
+  <div class="bar" id="nav"><button class="round" id="prev" aria-label="Previous">◀</button><button class="round" id="next" aria-label="Next">▶</button></div>
+</div>
+
+<div id="paint" class="screen">
+  <div class="bar"><button class="round back" aria-label="Home">🏠</button><button class="round" id="clear" aria-label="New page">📄</button></div>
+  <div id="paper"><canvas id="canvas"></canvas></div>
+  <div id="colors"></div>
+</div>
+
+<div id="camera" class="screen">
+  <div class="bar"><button class="round back" aria-label="Home">🏠</button><button class="round" id="flip" aria-label="Flip camera">🔄</button></div>
+  <div id="view"><video id="video" autoplay muted playsinline></video><img id="photo" alt=""></div>
+  <div id="strip"></div>
+  <div class="bar mid"><button id="snap" aria-label="Take photo"></button></div>
+  <input type="file" id="file" accept="image/*" capture="environment">
+</div>
+
+<div id="match" class="screen">
+  <div class="bar"><button class="round back" aria-label="Home">🏠</button></div>
+  <div id="board"></div>
+</div>
+<div id="yay">🎉</div>
+<script src="app.js"></script>
+</body>
+</html>
