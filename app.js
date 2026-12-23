@@ -218,24 +218,39 @@
   var ABC = ('A Apple 🍎|B Bear 🐻|C Cat 🐱|D Dog 🐶|E Elephant 🐘|F Fish 🐟|G Grapes 🍇|H Horse 🐴|I Ice-cream 🍦|J Jeans 👖|' +
     'K Key 🔑|L Lion 🦁|M Monkey 🐵|N Nose 👃|O Octopus 🐙|P Pig 🐷|Q Queen 👸|R Rabbit 🐰|S Star ⭐|T Turtle 🐢|' +
     'U Umbrella ☔|V Violin 🎻|W Whale 🐳|X Box 📦|Y Yellow 💛|Z Zebra 🦓').split('|').map(function (t) {
-    var p = t.split(' '); return { big: p[0] + p[0].toLowerCase(), pic: p[2], word: p[1].replace('-', ' '), say: ['letter:' + p[0], 'say:' + p[1].replace('-', ' ')] };
+    var p = t.split(' '); return { big: p[0], pic: p[2], word: p[1].replace('-', ' '), say: ['letter:' + p[0]] };
   });
   var COUNT = '🍎 🐶 🐟 ⭐ 🚗 🐱 🎈 🐢 🍓 🐝'.split(' ').map(function (t, i) {
     return { big: String(i + 1), pic: new Array(i + 2).join(t + ' '), word: 'one two three four five six seven eight nine ten'.split(' ')[i], say: ['num:' + (i + 1)], many: true };
   });
-  var deck = ABC, cardAt = 0;
+  var deck = ABC, order = ABC, mixed = false, cardAt = 0;
   function drawCard() {
-    var k = deck[cardAt], b = $('card');
+    var k = order[cardAt], b = $('card');
     b.innerHTML = '';
     b.appendChild(el('big', k.big)); b.appendChild(el('pic' + (k.many ? ' many' : ''), k.pic)); b.appendChild(el('word', k.word));
     each($('deck').children, function (x, i) { x.className = (i === 0) === (deck === ABC) ? 'on' : ''; });
-    say(k.say);
+    $('mix').classList.toggle('on', mixed);
   }
-  function turn(d) { cardAt = (cardAt + d + deck.length) % deck.length; drawCard(); sfx.pop(); }
+  // Mixes the cards, or puts them back in order. "first" is a card that should not come up first.
+  function arrange(first) {
+    order = mixed ? shuffle(deck) : deck;
+    if (mixed && order[0] === first) order.push(order.shift());
+  }
+  function turn(d) {
+    var was = order[cardAt];
+    hush(); cardAt += d;
+    if (cardAt >= order.length) { cardAt = 0; arrange(was); } // a new mix each time through
+    if (cardAt < 0) cardAt = order.length - 1;
+    drawCard(); sfx.pop();
+  }
   $('next').onclick = function () { turn(1); };
   $('prev').onclick = function () { turn(-1); };
-  $('deck').onclick = function () { deck = deck === ABC ? COUNT : ABC; cardAt = 0; drawCard(); sfx.pop(); };
-  $('card').onclick = function () { replay($('card'), 'hop'); say(deck[cardAt].say); };
+  $('mix').onclick = function () {
+    var was = order[cardAt];
+    mixed = !mixed; hush(); arrange(was); cardAt = mixed ? 0 : deck.indexOf(was); drawCard(); sfx.pop();
+  };
+  $('deck').onclick = function () { deck = deck === ABC ? COUNT : ABC; cardAt = 0; hush(); arrange(); drawCard(); sfx.pop(); };
+  $('card').onclick = function () { replay($('card'), 'hop'); say(order[cardAt].say); };
 
   // ---------- Pretend phone (only makes sounds: it cannot call anyone) ----------
   var dialed = '';
