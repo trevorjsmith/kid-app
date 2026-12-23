@@ -726,7 +726,8 @@
 
   // ---------- Music ----------
   // Everything is built from simple waves. The notes are a five-note scale, so any mix sounds good.
-  var mixer = null, hiss = null, drumming = false;
+  var mixer = null, hiss = null, instrument = 0, animal = 'cat';
+  var ZOO = { cat: '🐱', dog: '🐶', duck: '🦆', cow: '🐮', frog: '🐸' };
   function out() {
     if (!mixer) { // evens out the volume when many fingers play at once
       mixer = audio.createDynamicsCompressor();
@@ -755,6 +756,15 @@
   function chime(to, f, vol, at) {
     wave(to, 'sine', f, f, 0.9, vol, at); wave(to, 'sine', f * 4, f * 4, 0.18, vol * 0.35, at);
   }
+  // An animal singing note i. The clips are already tuned.
+  function sing(i) {
+    var at = PACK[animal + ':' + i];
+    if (!pack || !at) return false;
+    var n = audio.createBufferSource(), g = audio.createGain();
+    n.buffer = pack; g.gain.value = 0.7; n.connect(g); g.connect(out());
+    n.start(0, at[0] - 0.01, at[1] + 0.05);
+    return true;
+  }
   var NOTES = [523, 587, 659, 784, 880, 1047, 1175, 1319];
   var DRUMS = [
     ['BOOM', '#e4572e', function (o, t, v) { wave(o, 'triangle', 230, 55, 0.32, 0.8 * v, t); }],
@@ -767,7 +777,8 @@
   NOTES.forEach(function (f, i) {
     var b = el('');
     b.style.cssText = '--len:' + (100 - i * 6) + '%;background:' + ['#e4572e', '#f0862d', '#f2b632', '#34b352', '#22a6a1', '#3d8bfd', '#8a56b8', '#d9488a'][i];
-    b.hit = function () { chime(out(), f, 0.3, audio.currentTime); };
+    b.appendChild(document.createElement('span'));
+    b.hit = function () { if (instrument !== 2 || !sing(i)) chime(out(), f, 0.3, audio.currentTime); };
     $('xylo').appendChild(b);
   });
   DRUMS.forEach(function (d) {
@@ -833,10 +844,21 @@
     $('beat').textContent = '■'; $('beat').classList.add('on');
   };
   function drawInstrument() {
-    $('music').classList.toggle('drumming', drumming); $('music').classList.toggle('tuned', !drumming);
-    each($('instrument').children, function (x, i) { x.className = (i === 1) === drumming ? 'on' : ''; });
+    $('music').className = $('music').className.replace(/ ?(tuned|drumming|animals)/g, '') + [' tuned', ' drumming', ' tuned animals'][instrument];
+    each($('instrument').children, function (x, i) { x.className = i === instrument ? 'on' : ''; });
+    each($('xylo').querySelectorAll('span'), function (x) { x.textContent = ZOO[animal]; });
+    each($('zoo').children, function (x) { x.className = x.kind === animal ? 'on' : ''; });
   }
-  $('instrument').onclick = function () { drumming = !drumming; drawInstrument(); };
+  $('instrument').onclick = function (e) {
+    var i = Array.prototype.indexOf.call(this.children, e.target);
+    instrument = i < 0 ? (instrument + 1) % 3 : i; drawInstrument();
+  };
+  Object.keys(ZOO).forEach(function (kind) {
+    var b = document.createElement('button');
+    b.textContent = ZOO[kind]; b.kind = kind; b.setAttribute('aria-label', kind);
+    b.onclick = function () { animal = kind; drawInstrument(); lastPlayed = Date.now(); if (audio) sing(2); };
+    $('zoo').appendChild(b);
+  });
   drawInstrument();
 
   // ---------- Matching ----------

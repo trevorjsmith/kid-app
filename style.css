@@ -84,7 +84,13 @@ button:active{transform:scale(.95)}
 .tile.music i{width:22px;height:64px;margin:0 4px;border-radius:8px;background:#e4572e}
 .tile.music i:nth-child(2){height:56px;background:#f2b632}.tile.music i:nth-child(3){height:48px;background:#34b352}.tile.music i:nth-child(4){height:40px;background:#3d8bfd}.tile.music i:nth-child(5){height:32px;background:#d9488a}
 #instrument{background:#fff;border-radius:34px;height:68px;padding:6px}
-#instrument span{display:inline-block;width:62px;line-height:56px;border-radius:28px;font-size:32px}
+#instrument span{display:inline-block;width:46px;line-height:56px;border-radius:23px;font-size:28px}
+#zoo{display:none;justify-content:center;margin-top:12px;flex:none}
+.animals #zoo{display:flex}
+#zoo button{width:52px;height:52px;margin:0 3px;border-radius:26px;background:#fff;font-size:30px;line-height:46px;border:3px solid #fff}
+#zoo .on{border-color:#2b2d42;background:#f2b632}
+#xylo span{display:none;pointer-events:none;font-size:34px;line-height:1}
+.animals #xylo span{display:block}.animals #xylo div{display:flex;align-items:center;justify-content:center}
 #instrument .on{background:#f2b632}
 #beat{color:#2a9d73}#beat.on{background:#2a9d73;color:#fff;animation:pulse .6s ease-in-out infinite alternate}
 @keyframes pulse{to{transform:scale(1.1)}}
