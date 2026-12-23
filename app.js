@@ -152,7 +152,7 @@
     if (name === 'messages') drawDraft();
     if (name === 'letters') startLetters();
     if (name === 'numbers') { wins = 0; hungry(); }
-    if (name === 'paint') sizeCanvas();
+    if (name === 'paint') { $('paint').classList.remove('choosing'); sizeCanvas(); }
     if (name === 'camera') { startCamera(); drawStrip(); }
     if (name === 'match') { pairs = 3; deal(); }
     if (name === 'studio') openStudio();
@@ -527,7 +527,7 @@
   }
 
   // ---------- Painting ----------
-  var canvas = $('canvas'), ctx = canvas.getContext('2d'), color = '#e4572e', last = {};
+  var canvas = $('canvas'), ctx = canvas.getContext('2d'), color = '#e4572e', size = 16, page = '', last = {};
   ['#e4572e', '#f2b632', '#2a9d73', '#2878bd', '#8a56b8', '#ff7bac', '#2b2d42'].forEach(function (c, i) {
     var b = document.createElement('button');
     b.style.background = c; b.setAttribute('aria-label', 'Color ' + (i + 1));
@@ -535,10 +535,35 @@
     b.onclick = function () {
       color = c;
       each($('colors').children, function (x) { x.className = ''; });
-      b.className = 'on';
+      b.className = 'on'; drawSizes();
     };
     $('colors').appendChild(b);
   });
+  function drawSizes() {
+    $('sizes').innerHTML = '';
+    [6, 16, 28, 44].forEach(function (n, i) {
+      var b = document.createElement('button'), dot = document.createElement('i');
+      dot.style.cssText = 'width:' + n * 0.8 + 'px;height:' + n * 0.8 + 'px;background:' + color;
+      b.setAttribute('aria-label', 'Brush size ' + (i + 1)); b.className = n === size ? 'on' : '';
+      b.onclick = function () { size = n; drawSizes(); };
+      b.appendChild(dot); $('sizes').appendChild(b);
+    });
+  }
+  drawSizes();
+
+  // Coloring book: the picture lies over the paint, so its lines never get covered.
+  function picture(name) { return name ? '<svg viewBox="0 0 300 300">' + window.PAGES[name] + '</svg>' : ''; }
+  function wipePaint() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+  [''].concat(Object.keys(window.PAGES)).forEach(function (name) {
+    var b = document.createElement('button');
+    b.innerHTML = picture(name); b.setAttribute('aria-label', name || 'Blank page');
+    b.onclick = function () {
+      page = name; $('art').innerHTML = picture(name); wipePaint();
+      $('paint').classList.remove('choosing'); sizeCanvas(); sfx.pop();
+    };
+    $('book').appendChild(b);
+  });
+  $('openbook').onclick = function () { $('paint').classList.toggle('choosing'); sizeCanvas(); };
   function sizeCanvas() {
     var r = $('paper').getBoundingClientRect(), s = Math.min(window.devicePixelRatio || 1, 2);
     var w = Math.round(r.width * s), h = Math.round(r.height * s);
@@ -547,12 +572,15 @@
     old.width = canvas.width; old.height = canvas.height;
     old.getContext('2d').drawImage(canvas, 0, 0);
     canvas.width = w; canvas.height = h;
-    ctx.drawImage(old, 0, 0);
-    ctx.scale(s, s); ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = 16;
+    if (page && old.width && old.height) { // keep the paint lined up with the picture when the phone turns
+      var k = Math.min(w, h) / Math.min(old.width, old.height);
+      ctx.drawImage(old, (w - old.width * k) / 2, (h - old.height * k) / 2, old.width * k, old.height * k);
+    } else ctx.drawImage(old, 0, 0);
+    ctx.scale(s, s); ctx.lineCap = ctx.lineJoin = 'round';
   }
   function stroke(id, x, y) {
     var r = canvas.getBoundingClientRect(), p = { x: x - r.left, y: y - r.top }, from = last[id] || p;
-    ctx.strokeStyle = color; ctx.beginPath(); ctx.moveTo(from.x, from.y);
+    ctx.strokeStyle = color; ctx.lineWidth = size; ctx.beginPath(); ctx.moveTo(from.x, from.y);
     ctx.lineTo(p.x + 0.01, p.y); ctx.stroke(); last[id] = p;
   }
   function touchPaint(e) {
@@ -568,7 +596,7 @@
   canvas.addEventListener('mousedown', function (e) { mouse = true; stroke('m', e.clientX, e.clientY); });
   window.addEventListener('mousemove', function (e) { if (mouse) stroke('m', e.clientX, e.clientY); });
   window.addEventListener('mouseup', function () { mouse = false; delete last.m; });
-  $('clear').onclick = function () { ctx.clearRect(0, 0, canvas.width, canvas.height); };
+  $('clear').onclick = wipePaint;
   window.addEventListener('resize', function () {
     if (current === 'paint') setTimeout(sizeCanvas, 100);
   });
