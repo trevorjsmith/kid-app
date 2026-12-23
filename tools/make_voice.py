@@ -14,6 +14,7 @@ RATE, GAP = 24000, 0.3
 NUMS = 'one two three four five six seven eight nine ten'.split()
 MONSTER = 'asetrate=24000*0.86,aresample=24000,atempo=1.1,bass=g=4,alimiter=limit=0.9'
 
+SPEED = {'num:9': 1.0}  # any slower and the "n" stutters
 # Singing animals: word, voice, lowest note (C) in Hz, and mouth size (above 1 sounds smaller).
 ANIMALS = {
     'cat': ('meow!', 'af_bella', 261.63, 1.18), 'dog': ('woof!', 'am_puck', 130.81, 1.0),
@@ -65,7 +66,7 @@ def make(job):
         if text.startswith('A is'):
             ph = 'ˈeɪ' + ph[1:]  # the letter "ay", not the word "uh"
         voice = {'bella': 'af_bella', 'monster': 'am_santa'}.get(who) or ANIMALS[who][1]
-        a, _ = k.create(ph, is_phonemes=True, voice=voice, speed={'bella': .9, 'monster': .95}.get(who, 1.1), lang='en-us')
+        a, _ = k.create(ph, is_phonemes=True, voice=voice, speed=SPEED.get(id) or {'bella': .9, 'monster': .95}.get(who, 1.1), lang='en-us')
         a = trim(a)
         if who in ANIMALS:
             a = trim(sing(a, ANIMALS[who][2] * 2 ** (STEPS[int(id[-1])] / 12), ANIMALS[who][3]))
